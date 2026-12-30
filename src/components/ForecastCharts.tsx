@@ -18,18 +18,19 @@ import {
 } from 'recharts';
 
 function formatTickLabel(iso: string): string {
-  // "2026-12-29T06:00" -> "12/29 06h"
   const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2})/.exec(iso);
   if (!m) return iso;
   return `${m[2]}/${m[3]} ${m[4]}h`;
 }
 
-const tooltipStyle = {
-  backgroundColor: 'rgba(11, 18, 34, 0.94)',
-  border: '1px solid rgba(148, 163, 184, 0.25)',
-  borderRadius: '10px',
-  fontSize: '12px',
-  color: '#e2e8f0',
+const tooltipStyle: React.CSSProperties = {
+  backgroundColor: '#faf6f1',
+  border: '1px solid rgba(92, 64, 51, 0.18)',
+  borderRadius: '20px',
+  fontSize: '13px',
+  color: '#5c4033',
+  boxShadow: '0 8px 24px rgba(92, 64, 51, 0.10)',
+  fontFamily: 'var(--font-sans)',
 };
 
 export function ForecastCharts({
@@ -59,7 +60,6 @@ export function ForecastCharts({
     [hourly72]
   );
 
-  // Reference lines for sunrise/sunset within next 72h
   const solarMarkers = useMemo(() => {
     const markers: Array<{ label: string; tag: string; color: string }> = [];
     if (!selectedDay) return markers;
@@ -67,8 +67,8 @@ export function ForecastCharts({
     const ssTarget = `${selectedDay.date}T${selectedDay.sunset.slice(0, 2)}`;
     const srHit = chartData.find((d) => d.time.startsWith(srTarget));
     const ssHit = chartData.find((d) => d.time.startsWith(ssTarget));
-    if (srHit) markers.push({ label: srHit.label, tag: '日出', color: '#f59e0b' });
-    if (ssHit) markers.push({ label: ssHit.label, tag: '日落', color: '#f43f5e' });
+    if (srHit) markers.push({ label: srHit.label, tag: '日出', color: '#b87f4d' });
+    if (ssHit) markers.push({ label: ssHit.label, tag: '日落', color: '#9c624d' });
     return markers;
   }, [chartData, selectedDay]);
 
@@ -93,136 +93,125 @@ export function ForecastCharts({
   }, [profileData, elevationM]);
 
   return (
-    <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-      {/* 1. 72h Cloud Sea & Rime Probability */}
-      <div className="glass-card rounded-2xl p-4 sm:p-5">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <div>
-            <h4 className="text-sm font-semibold text-slate-100">
-              未来 72 小时 · 云海 & 雾凇概率曲线
-            </h4>
-            <p className="text-[11px] text-slate-400">
-              识别连续高概率窗口与清晨结凇/锁云峰值
-            </p>
-          </div>
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      {/* 1. 72h Cloud Sea & Rime Probability (7-col) */}
+      <div className="paper-card-steady p-6 sm:p-8 lg:col-span-7">
+        <div className="mb-4">
+          <h4 className="font-editorial text-[24px] font-medium text-[#5c4033]">
+            未来 72 小时 · 云海 &amp; 雾凇概率
+          </h4>
+          <p className="mt-1 text-[14px] text-[#5c4033]/68">
+            识别连续高概率窗口与清晨结凇 / 锁云峰值
+          </p>
         </div>
-        <div className="h-[240px] w-full">
+        <div className="h-[250px] w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={chartData} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
+            <AreaChart data={chartData} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
               <defs>
-                <linearGradient id="cloudSeaGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#22d3ee" stopOpacity={0.45} />
-                  <stop offset="95%" stopColor="#22d3ee" stopOpacity={0.02} />
+                <linearGradient id="cloudSeaOrg" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#8b9d77" stopOpacity={0.42} />
+                  <stop offset="95%" stopColor="#8b9d77" stopOpacity={0.04} />
                 </linearGradient>
-                <linearGradient id="rimeGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#7dd3fc" stopOpacity={0.4} />
-                  <stop offset="95%" stopColor="#7dd3fc" stopOpacity={0.02} />
+                <linearGradient id="rimeOrg" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#75a191" stopOpacity={0.34} />
+                  <stop offset="95%" stopColor="#75a191" stopOpacity={0.04} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.12)" />
+              <CartesianGrid strokeDasharray="3 4" stroke="rgba(92,64,51,0.12)" />
               <XAxis
                 dataKey="label"
-                tick={{ fill: '#94a3b8', fontSize: 10 }}
+                tick={{ fill: '#5c4033', fontSize: 11, opacity: 0.72 }}
                 interval={11}
-                stroke="rgba(148,163,184,0.2)"
+                stroke="rgba(92,64,51,0.20)"
               />
               <YAxis
                 domain={[0, 100]}
-                tick={{ fill: '#94a3b8', fontSize: 10 }}
-                stroke="rgba(148,163,184,0.2)"
+                tick={{ fill: '#5c4033', fontSize: 11, opacity: 0.72 }}
+                stroke="rgba(92,64,51,0.20)"
                 unit="%"
               />
               <Tooltip contentStyle={tooltipStyle} />
-              <Legend wrapperStyle={{ fontSize: 11, color: '#cbd5e1' }} />
+              <Legend wrapperStyle={{ fontSize: 12, color: '#5c4033' }} />
               {solarMarkers.map((m) => (
                 <ReferenceLine
                   key={m.tag}
                   x={m.label}
                   stroke={m.color}
                   strokeDasharray="4 4"
-                  label={{ value: m.tag, fill: m.color, fontSize: 10, position: 'insideTopLeft' }}
+                  label={{ value: m.tag, fill: m.color, fontSize: 11, position: 'insideTopLeft' }}
                 />
               ))}
               <Area
                 type="monotone"
                 dataKey="seaOfCloudsProb"
                 name="云海概率 (%)"
-                stroke="#22d3ee"
+                stroke="#6b8056"
                 strokeWidth={2}
-                fill="url(#cloudSeaGrad)"
+                fill="url(#cloudSeaOrg)"
               />
               <Area
                 type="monotone"
                 dataKey="rimeProb"
                 name="雾凇概率 (%)"
-                stroke="#7dd3fc"
+                stroke="#75a191"
                 strokeWidth={2}
-                fill="url(#rimeGrad)"
+                fill="url(#rimeOrg)"
               />
             </AreaChart>
           </ResponsiveContainer>
         </div>
       </div>
 
-      {/* 2. 72h Cloud Layers */}
-      <div className="glass-card rounded-2xl p-4 sm:p-5">
-        <div className="mb-3">
-          <h4 className="text-sm font-semibold text-slate-100">
-            未来 72 小时 · 高 / 中 / 低三层云量分布
+      {/* 2. 72h Cloud Layers (5-col) */}
+      <div className="paper-card-steady p-6 sm:p-8 lg:col-span-5">
+        <div className="mb-4">
+          <h4 className="font-editorial text-[24px] font-medium text-[#5c4033]">
+            三层云量分布
           </h4>
-          <p className="text-[11px] text-slate-400">
-            中高云适中利好火烧云画布，低云充沛且低于山顶利好云海
+          <p className="mt-1 text-[14px] text-[#5c4033]/68">
+            中高云适中利好火烧云，低云充沛利好云海
           </p>
         </div>
-        <div className="h-[240px] w-full">
+        <div className="h-[250px] w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={chartData} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.12)" />
+            <AreaChart data={chartData} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 4" stroke="rgba(92,64,51,0.12)" />
               <XAxis
                 dataKey="label"
-                tick={{ fill: '#94a3b8', fontSize: 10 }}
-                interval={11}
-                stroke="rgba(148,163,184,0.2)"
+                tick={{ fill: '#5c4033', fontSize: 10, opacity: 0.72 }}
+                interval={17}
+                stroke="rgba(92,64,51,0.20)"
               />
               <YAxis
                 domain={[0, 100]}
-                tick={{ fill: '#94a3b8', fontSize: 10 }}
-                stroke="rgba(148,163,184,0.2)"
+                tick={{ fill: '#5c4033', fontSize: 11, opacity: 0.72 }}
+                stroke="rgba(92,64,51,0.20)"
                 unit="%"
               />
               <Tooltip contentStyle={tooltipStyle} />
-              <Legend wrapperStyle={{ fontSize: 11, color: '#cbd5e1' }} />
-              {solarMarkers.map((m) => (
-                <ReferenceLine
-                  key={m.tag}
-                  x={m.label}
-                  stroke={m.color}
-                  strokeDasharray="4 4"
-                  label={{ value: m.tag, fill: m.color, fontSize: 10, position: 'insideTopLeft' }}
-                />
-              ))}
+              <Legend wrapperStyle={{ fontSize: 12, color: '#5c4033' }} />
               <Area
                 type="monotone"
                 dataKey="cloudLow"
                 name="低云 (%)"
-                stroke="#22d3ee"
-                fill="rgba(34,211,238,0.28)"
+                stroke="#8b9d77"
+                fill="rgba(139,157,119,0.28)"
                 strokeWidth={1.8}
               />
               <Area
                 type="monotone"
                 dataKey="cloudMid"
                 name="中云 (%)"
-                stroke="#f59e0b"
-                fill="rgba(245,158,11,0.22)"
+                stroke="#d4a373"
+                fill="rgba(212,163,115,0.26)"
                 strokeWidth={1.8}
               />
               <Area
                 type="monotone"
                 dataKey="cloudHigh"
                 name="高云 (%)"
-                stroke="#f43f5e"
-                fill="rgba(244,63,94,0.18)"
+                stroke="#b07660"
+                fill="rgba(184,132,111,0.20)"
                 strokeWidth={1.8}
               />
             </AreaChart>
@@ -230,62 +219,62 @@ export function ForecastCharts({
         </div>
       </div>
 
-      {/* 3. Temperature, Dew Point, Freezing Line & Precip */}
-      <div className="glass-card rounded-2xl p-4 sm:p-5">
-        <div className="mb-3">
-          <h4 className="text-sm font-semibold text-slate-100">
-            气温 / 露点 / 0°C 冰点线与降水
+      {/* 3. Temperature, Dew Point & Freezing Line (5-col) */}
+      <div className="paper-card-steady p-6 sm:p-8 lg:col-span-5">
+        <div className="mb-4">
+          <h4 className="font-editorial text-[24px] font-medium text-[#5c4033]">
+            气温 / 露点与冰点线
           </h4>
-          <p className="text-[11px] text-slate-400">
-            气温 ≤ 0°C 且与露点贴近（温露差小）预示过冷雾凇或起雾
+          <p className="mt-1 text-[14px] text-[#5c4033]/68">
+            气温 ≤ 0°C 且温露差小预示过冷雾凇
           </p>
         </div>
-        <div className="h-[240px] w-full">
+        <div className="h-[250px] w-full">
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={chartData} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.12)" />
+              <CartesianGrid strokeDasharray="3 4" stroke="rgba(92,64,51,0.12)" />
               <XAxis
                 dataKey="label"
-                tick={{ fill: '#94a3b8', fontSize: 10 }}
-                interval={11}
-                stroke="rgba(148,163,184,0.2)"
+                tick={{ fill: '#5c4033', fontSize: 10, opacity: 0.72 }}
+                interval={17}
+                stroke="rgba(92,64,51,0.20)"
               />
               <YAxis
                 yAxisId="temp"
-                tick={{ fill: '#94a3b8', fontSize: 10 }}
-                stroke="rgba(148,163,184,0.2)"
+                tick={{ fill: '#5c4033', fontSize: 11, opacity: 0.72 }}
+                stroke="rgba(92,64,51,0.20)"
                 unit="°"
               />
               <YAxis
                 yAxisId="rain"
                 orientation="right"
-                tick={{ fill: '#64748b', fontSize: 10 }}
-                stroke="rgba(148,163,184,0.12)"
-                unit="mm"
-                width={38}
+                tick={{ fill: '#75a191', fontSize: 10 }}
+                stroke="rgba(117,161,145,0.35)"
+                tickFormatter={(v) => `${Number(v).toFixed(1)}mm`}
+                width={52}
               />
               <Tooltip contentStyle={tooltipStyle} />
-              <Legend wrapperStyle={{ fontSize: 11, color: '#cbd5e1' }} />
+              <Legend wrapperStyle={{ fontSize: 12, color: '#5c4033' }} />
               <ReferenceLine
                 yAxisId="temp"
                 y={0}
-                stroke="#7dd3fc"
+                stroke="#75a191"
                 strokeDasharray="4 4"
-                label={{ value: '0°C 冰点', fill: '#7dd3fc', fontSize: 10, position: 'insideBottomRight' }}
+                label={{ value: '0°C 冰点', fill: '#4e7869', fontSize: 11, position: 'insideBottomRight' }}
               />
               <Bar
                 yAxisId="rain"
                 dataKey="precipitation"
                 name="降水 (mm)"
-                fill="rgba(56,189,248,0.35)"
-                radius={[2, 2, 0, 0]}
+                fill="rgba(117,161,145,0.36)"
+                radius={[4, 4, 0, 0]}
               />
               <Line
                 yAxisId="temp"
                 type="monotone"
                 dataKey="temperature"
                 name="气温 (°C)"
-                stroke="#fb923c"
+                stroke="#5c4033"
                 strokeWidth={2}
                 dot={false}
               />
@@ -294,7 +283,7 @@ export function ForecastCharts({
                 type="monotone"
                 dataKey="dewPoint"
                 name="露点 (°C)"
-                stroke="#38bdf8"
+                stroke="#c28c5c"
                 strokeWidth={1.8}
                 strokeDasharray="4 2"
                 dot={false}
@@ -304,24 +293,24 @@ export function ForecastCharts({
         </div>
       </div>
 
-      {/* 4. Vertical Atmospheric Profile vs Summit Elevation */}
-      <div className="glass-card rounded-2xl p-4 sm:p-5">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      {/* 4. Vertical Atmospheric Profile vs Summit Elevation (7-col) */}
+      <div className="paper-card-steady p-6 sm:p-8 lg:col-span-7">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h4 className="text-sm font-semibold text-slate-100">
+            <h4 className="font-editorial text-[24px] font-medium text-[#5c4033]">
               云海峰值时刻 · 垂直大气剖面 (925–500hPa)
             </h4>
-            <p className="text-[11px] text-slate-400">
-              对比观景台海拔 ({Math.round(elevationM)}m) 与各气压层湿度/气温，直观判断是否身处云海之上
+            <p className="mt-1 text-[14px] text-[#5c4033]/68">
+              对比观景台海拔 ({Math.round(elevationM)}m) 与各气压层湿度/气温，判断是否立于云海之上
             </p>
           </div>
           {selectedDay && (
-            <span className="rounded-lg border border-cyan-400/25 bg-cyan-500/10 px-2 py-0.5 text-[11px] text-cyan-200 tabular-nums">
+            <span className="blob-badge blob-sage tabular-nums">
               {selectedDay.date} · 峰值 {selectedDay.scores.seaOfClouds.bestWindow.peakTime}
             </span>
           )}
         </div>
-        <div className="h-[240px] w-full">
+        <div className="h-[250px] w-full">
           {profileData.length > 0 ? (
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart
@@ -329,40 +318,40 @@ export function ForecastCharts({
                 layout="vertical"
                 margin={{ top: 8, right: 20, left: 10, bottom: 0 }}
               >
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.12)" />
+                <CartesianGrid strokeDasharray="3 4" stroke="rgba(92,64,51,0.12)" />
                 <XAxis
                   xAxisId="rh"
                   type="number"
                   domain={[0, 100]}
-                  tick={{ fill: '#22d3ee', fontSize: 10 }}
+                  tick={{ fill: '#5c4033', fontSize: 11, opacity: 0.72 }}
                   unit="%"
                 />
                 <XAxis
                   xAxisId="temp"
                   type="number"
                   orientation="top"
-                  tick={{ fill: '#fb923c', fontSize: 10 }}
+                  tick={{ fill: '#8c5a32', fontSize: 11 }}
                   unit="°C"
                 />
                 <YAxis
                   dataKey="altLabel"
                   type="category"
-                  width={108}
-                  tick={{ fill: '#cbd5e1', fontSize: 10 }}
+                  width={114}
+                  tick={{ fill: '#5c4033', fontSize: 11 }}
                 />
                 <Tooltip contentStyle={tooltipStyle} />
-                <Legend wrapperStyle={{ fontSize: 11, color: '#cbd5e1' }} />
+                <Legend wrapperStyle={{ fontSize: 12, color: '#5c4033' }} />
                 {summitAltNearest && (
                   <ReferenceLine
                     xAxisId="rh"
                     y={summitAltNearest.altLabel}
-                    stroke="#f59e0b"
+                    stroke="#5c4033"
                     strokeWidth={2}
                     strokeDasharray="5 3"
                     label={{
                       value: `观景台 ${Math.round(elevationM)}m`,
-                      fill: '#fbbf24',
-                      fontSize: 10,
+                      fill: '#5c4033',
+                      fontSize: 11,
                       position: 'insideTopRight',
                     }}
                   />
@@ -371,31 +360,31 @@ export function ForecastCharts({
                   xAxisId="rh"
                   dataKey="rh"
                   name="相对湿度 (%)"
-                  fill="rgba(34,211,238,0.38)"
+                  fill="rgba(139,157,119,0.55)"
                   barSize={16}
-                  radius={[0, 4, 4, 0]}
+                  radius={[0, 6, 6, 0]}
                 />
                 <Bar
                   xAxisId="rh"
                   dataKey="cloud"
                   name="层云量 (%)"
-                  fill="rgba(148,163,184,0.28)"
+                  fill="rgba(92,64,51,0.22)"
                   barSize={10}
-                  radius={[0, 4, 4, 0]}
+                  radius={[0, 6, 6, 0]}
                 />
                 <Line
                   xAxisId="temp"
                   type="monotone"
                   dataKey="temp"
                   name="气温 (°C)"
-                  stroke="#fb923c"
+                  stroke="#b57a49"
                   strokeWidth={2.5}
-                  dot={{ r: 4, fill: '#fb923c' }}
+                  dot={{ r: 4, fill: '#b57a49', stroke: '#faf6f1', strokeWidth: 1.5 }}
                 />
               </ComposedChart>
             </ResponsiveContainer>
           ) : (
-            <div className="flex h-full items-center justify-center text-xs text-slate-500">
+            <div className="flex h-full items-center justify-center text-[14px] text-[#5c4033]/58">
               暂无垂直气压剖面数据
             </div>
           )}

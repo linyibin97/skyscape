@@ -19,11 +19,11 @@ import {
   BookmarkPlus,
   Crosshair,
   Layers,
+  Leaf,
   Loader2,
   MapPin,
   Mountain,
   Search,
-  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
@@ -36,9 +36,9 @@ import { LandscapeMeter } from './LandscapeBadge';
 const LeafletMapClient = dynamic(() => import('./LeafletMapClient'), {
   ssr: false,
   loading: () => (
-    <div className="flex h-full w-full items-center justify-center bg-[#0a101d] text-xs text-slate-400">
-      <Loader2 className="mr-2 h-4 w-4 animate-spin text-cyan-300" />
-      <span>正在加载互动地图引擎…</span>
+    <div className="flex h-full w-full items-center justify-center bg-[#e9e0d4] text-[15px] text-[#5c4033]/72">
+      <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#8b9d77]" />
+      <span>正在加载互动地形图…</span>
     </div>
   ),
 });
@@ -78,7 +78,6 @@ export function MapExplorer() {
   const [probeError, setProbeError] = useState<string | null>(null);
   const [dayTab, setDayTab] = useState<0 | 1>(0);
 
-  // Search autocomplete state
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<GeocodingResult[]>([]);
   const [searching, setSearching] = useState(false);
@@ -87,7 +86,6 @@ export function MapExplorer() {
 
   const existingSub = probeCoord ? findByCoord(probeCoord.lat, probeCoord.lon) : undefined;
 
-  // Fetch forecast for probeCoord
   const fetchProbeForecast = useCallback(
     async (lat: number, lon: number, elevation?: number) => {
       setProbeLoading(true);
@@ -115,13 +113,11 @@ export function MapExplorer() {
     [model]
   );
 
-  // When probeCoord or appliedElevation or model changes
   useEffect(() => {
     if (!probeCoord) return;
     fetchProbeForecast(probeCoord.lat, probeCoord.lon, appliedElevation);
   }, [probeCoord, appliedElevation, fetchProbeForecast]);
 
-  // Reverse geocode clicked coordinates
   const handleSelectCoord = useCallback(async (lat: number, lon: number) => {
     setProbeCoord({ lat, lon });
     setCustomElevInput('');
@@ -154,7 +150,6 @@ export function MapExplorer() {
     setDayTab(0);
   }, []);
 
-  // Sync initial place name if matched with an existing subscription
   useEffect(() => {
     if (existingSub && probeCoord) {
       setPlaceName(existingSub.name);
@@ -167,7 +162,6 @@ export function MapExplorer() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasInitCoord]);
 
-  // Debounced search
   useEffect(() => {
     const q = searchQuery.trim();
     if (q.length < 1) {
@@ -190,7 +184,6 @@ export function MapExplorer() {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  // Close dropdown on outside click
   useEffect(() => {
     const handler = (e: MouseEvent) => {
       if (searchBoxRef.current && !searchBoxRef.current.contains(e.target as Node)) {
@@ -227,9 +220,7 @@ export function MapExplorer() {
         setMapZoom(11);
         handleSelectCoord(latitude, longitude);
       },
-      () => {
-        // Ignore denied permission silently
-      },
+      () => {},
       { timeout: 8000 }
     );
   };
@@ -268,9 +259,9 @@ export function MapExplorer() {
   const selectedDay = forecast?.days[dayTab];
 
   return (
-    <div className="flex h-[calc(100vh-4rem)] flex-col lg:flex-row">
+    <div className="flex h-[calc(100vh-4.75rem)] flex-col md:flex-row">
       {/* Left: Interactive Map */}
-      <div className="relative h-[52vh] min-h-[340px] flex-1 lg:h-full">
+      <div className="relative h-[50vh] min-h-[340px] flex-1 md:h-full">
         <LeafletMapClient
           center={mapCenter}
           zoom={mapZoom}
@@ -281,23 +272,26 @@ export function MapExplorer() {
           onSelectSubscription={handleSelectSubscription}
         />
 
-        {/* Top floating search bar */}
+        {/* Top floating Rounded Input search bar */}
         <div
           ref={searchBoxRef}
-          className="absolute left-3 right-3 top-3 z-[400] max-w-md sm:left-4 sm:top-4"
+          className="absolute left-3 right-3 top-4 z-[400] max-w-md sm:left-5"
         >
-          <div className="glass-card-strong flex items-center gap-2 rounded-2xl px-3.5 py-2 shadow-2xl">
-            <Search className="h-4 w-4 shrink-0 text-cyan-300" />
+          <div
+            className="rounded-input flex items-center gap-2.5 bg-[#faf6f1]/94 px-4 py-2.5 backdrop-blur-md"
+            style={{ boxShadow: '0 8px 24px rgba(92, 64, 51, 0.10)' }}
+          >
+            <Search className="h-4 w-4 shrink-0 text-[#8b9d77]" />
             <input
               type="text"
               value={searchQuery}
               onFocus={() => searchResults.length > 0 && setShowDropdown(true)}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="搜索山峰、城市或观景点（如：泰山、玉龙雪山）"
-              className="w-full bg-transparent text-xs text-slate-100 placeholder:text-slate-400 outline-none sm:text-sm"
+              className="w-full bg-transparent text-[15px] text-[#5c4033] placeholder:text-[#5c4033]/48 outline-none"
             />
             {searching ? (
-              <Loader2 className="h-4 w-4 shrink-0 animate-spin text-slate-400" />
+              <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#8b9d77]" />
             ) : searchQuery ? (
               <button
                 type="button"
@@ -306,7 +300,8 @@ export function MapExplorer() {
                   setSearchResults([]);
                   setShowDropdown(false);
                 }}
-                className="text-slate-400 hover:text-slate-200 cursor-pointer"
+                aria-label="清空搜索"
+                className="cursor-pointer text-[#5c4033]/55 hover:text-[#5c4033]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -315,30 +310,34 @@ export function MapExplorer() {
               type="button"
               onClick={handleLocateMe}
               title="定位我的当前位置"
-              className="ml-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-800/80 text-slate-300 hover:bg-cyan-500/20 hover:text-cyan-200 cursor-pointer"
+              aria-label="定位我的当前位置"
+              className="organic-pill flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#e9e0d4] text-[#5c4033] hover:bg-[#8b9d77]/28"
             >
               <Crosshair className="h-3.5 w-3.5" />
             </button>
           </div>
 
           {showDropdown && searchResults.length > 0 && (
-            <div className="glass-card-strong mt-1.5 max-h-72 overflow-y-auto rounded-2xl py-1.5 shadow-2xl">
+            <div
+              className="mt-2 max-h-72 overflow-y-auto rounded-[24px] bg-[#faf6f1]/96 py-2 backdrop-blur-md"
+              style={{ boxShadow: '0 8px 24px rgba(92, 64, 51, 0.12)' }}
+            >
               {searchResults.map((item) => (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => handlePickSearchResult(item)}
-                  className="flex w-full items-center justify-between gap-2 px-3.5 py-2 text-left transition hover:bg-slate-800/80 cursor-pointer"
+                  className="organic-pill flex w-full cursor-pointer items-center justify-between gap-2 px-4 py-2.5 text-left hover:bg-[#e9e0d4]/80"
                 >
                   <div className="min-w-0">
-                    <div className="truncate text-xs font-medium text-slate-100 sm:text-sm">
+                    <div className="truncate font-editorial text-[16px] font-medium text-[#5c4033]">
                       {item.name}
                     </div>
-                    <div className="truncate text-[11px] text-slate-400">
+                    <div className="truncate text-[12px] text-[#5c4033]/62">
                       {[item.region, item.country].filter(Boolean).join(' · ')}
                     </div>
                   </div>
-                  <div className="shrink-0 text-right text-[10px] text-slate-500 tabular-nums">
+                  <div className="shrink-0 text-right text-[12px] tabular-nums text-[#5c4033]/65">
                     {item.elevation !== undefined && <div>{Math.round(item.elevation)}m</div>}
                     <div>
                       {item.lat.toFixed(2)}°, {item.lon.toFixed(2)}°
@@ -351,17 +350,20 @@ export function MapExplorer() {
         </div>
 
         {/* Bottom-right basemap switcher */}
-        <div className="glass-card-strong absolute bottom-4 right-3 z-[400] flex items-center gap-1 rounded-xl p-1 shadow-xl sm:right-4">
-          <Layers className="ml-1.5 mr-0.5 h-3.5 w-3.5 text-slate-400" />
+        <div
+          className="absolute bottom-5 right-3 z-[400] flex items-center gap-1 rounded-full bg-[#faf6f1]/94 p-1.5 backdrop-blur-md sm:right-5"
+          style={{ boxShadow: '0 8px 24px rgba(92, 64, 51, 0.10)' }}
+        >
+          <Layers className="ml-2 mr-1 h-3.5 w-3.5 text-[#8b9d77]" />
           {BASEMAP_OPTIONS.map((opt) => (
             <button
               key={opt.id}
               type="button"
               onClick={() => setBasemap(opt.id)}
-              className={`rounded-lg px-2 py-1 text-[11px] font-medium transition cursor-pointer ${
+              className={`organic-pill cursor-pointer rounded-full px-3 py-1 text-[13px] font-medium ${
                 basemap === opt.id
-                  ? 'bg-cyan-500/22 text-cyan-200 ring-1 ring-cyan-400/35'
-                  : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                  ? 'bg-[#5c4033] text-[#faf6f1]'
+                  : 'text-[#5c4033]/72 hover:bg-[#e9e0d4] hover:text-[#5c4033]'
               }`}
             >
               {opt.label}
@@ -369,62 +371,63 @@ export function MapExplorer() {
           ))}
         </div>
 
-        {/* Hint pill */}
-        <div className="pointer-events-none absolute bottom-4 left-14 z-[400] hidden rounded-lg border border-slate-700/60 bg-slate-950/75 px-2.5 py-1 text-[11px] text-slate-300 backdrop-blur sm:block">
-          点击地图任意位置即可实时测算景观概率 · 金色标点为已订阅地点
+        {/* Compact hint pill (shown on wide screens to avoid overlapping markers) */}
+        <div
+          className="pointer-events-none absolute bottom-5 left-14 z-[400] hidden rounded-full bg-[#faf6f1]/90 px-3.5 py-1.5 text-[12px] text-[#5c4033]/75 backdrop-blur xl:block"
+          style={{ boxShadow: '0 4px 16px rgba(92, 64, 51, 0.08)' }}
+        >
+          点击地图任意处探测 · 陶土色标点为已订阅
         </div>
       </div>
 
-      {/* Right: Live Probe & Subscription Drawer */}
-      <aside className="flex w-full shrink-0 flex-col overflow-y-auto border-t border-slate-800/80 bg-[#080d18]/95 lg:h-full lg:w-[400px] lg:border-l lg:border-t-0">
+      {/* Right: Warm Linen Probe Drawer */}
+      <aside className="flex w-full shrink-0 flex-col overflow-y-auto border-t border-[#5c4033]/12 bg-[#e9e0d4]/85 md:h-full md:w-[390px] md:border-l md:border-t-0 lg:w-[410px]">
         {!probeCoord ? (
-          <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
-            <MapPin className="h-10 w-10 text-cyan-300/60" />
-            <p className="mt-3 text-sm font-medium text-slate-200">点击左侧地图开始探测</p>
-            <p className="mt-1 text-xs text-slate-400">
+          <div className="flex flex-1 flex-col items-center justify-center p-10 text-center">
+            <MapPin className="h-9 w-9 text-[#8b9d77]" />
+            <p className="font-editorial mt-4 text-[22px] text-[#5c4033]">
+              点击左侧地图开始探测
+            </p>
+            <p className="mt-2 text-[14px] leading-[1.7] text-[#5c4033]/68">
               支持全球任意坐标的朝霞、晚霞、云海、雾凇预测与订阅
             </p>
           </div>
         ) : (
-          <div className="flex flex-col gap-4 p-4 sm:p-5">
-            {/* Location Title + Edit */}
+          <div className="flex flex-col gap-5 p-6">
             <div>
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 text-[11px] text-cyan-300">
-                    <Sparkles className="h-3 w-3" />
-                    <span>{existingSub ? '已订阅观测点' : '地图实时探测点'}</span>
-                  </div>
-                  <input
-                    type="text"
-                    value={placeName}
-                    onChange={(e) => {
-                      setPlaceName(e.target.value);
-                      if (existingSub) {
-                        updateSubscription(existingSub.id, { name: e.target.value });
-                      }
-                    }}
-                    className="mt-1 w-full rounded-lg border border-transparent bg-transparent px-0 text-lg font-bold text-slate-50 outline-none focus:border-slate-700 focus:bg-slate-900/60 focus:px-2"
-                  />
-                  <p className="text-xs text-slate-400">
-                    {placeRegion} ·{' '}
-                    <span className="tabular-nums text-slate-500">
-                      {probeCoord.lat.toFixed(4)}°, {probeCoord.lon.toFixed(4)}°
-                    </span>
-                  </p>
-                </div>
-              </div>
+              <span className={`blob-badge ${existingSub ? 'blob-sage' : 'blob-terracotta'}`}>
+                <Leaf className="h-3 w-3" />
+                <span>{existingSub ? '已订阅观测点' : '地图实时探测点'}</span>
+              </span>
 
-              {/* Subscribe button */}
-              <div className="mt-3 flex gap-2">
+              <input
+                type="text"
+                value={placeName}
+                onChange={(e) => {
+                  setPlaceName(e.target.value);
+                  if (existingSub) {
+                    updateSubscription(existingSub.id, { name: e.target.value });
+                  }
+                }}
+                aria-label="观景点名称"
+                className="font-editorial mt-2.5 w-full rounded-[16px] border border-transparent bg-transparent px-0 text-[28px] font-medium leading-[1.2] text-[#5c4033] outline-none transition-colors duration-300 focus:border-[#8b9d77] focus:bg-[#faf6f1]/80 focus:px-3"
+              />
+              <p className="mt-1 text-[13px] text-[#5c4033]/65">
+                {placeRegion} ·{' '}
+                <span className="tabular-nums">
+                  {probeCoord.lat.toFixed(4)}°, {probeCoord.lon.toFixed(4)}°
+                </span>
+              </p>
+
+              <div className="mt-4 flex flex-wrap gap-2.5">
                 <button
                   type="button"
                   onClick={handleToggleSubscribe}
-                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
+                  className={
                     existingSub
-                      ? 'border border-rose-400/35 bg-rose-500/12 text-rose-200 hover:bg-rose-500/20'
-                      : 'bg-gradient-to-r from-cyan-500 to-sky-400 text-slate-950 hover:brightness-110'
-                  }`}
+                      ? 'handmade-btn-clay handmade-btn-sm flex-1'
+                      : 'handmade-btn handmade-btn-sm flex-1'
+                  }
                 >
                   {existingSub ? (
                     <>
@@ -446,7 +449,7 @@ export function MapExplorer() {
                     elevation: appliedElevation,
                     id: existingSub?.id,
                   })}
-                  className="inline-flex items-center gap-1 rounded-xl border border-slate-700 bg-slate-900/80 px-3.5 py-2 text-xs font-medium text-slate-100 transition hover:border-cyan-400/40 hover:text-cyan-200"
+                  className="handmade-btn-secondary handmade-btn-sm"
                 >
                   <span>7日深度分析</span>
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -454,35 +457,35 @@ export function MapExplorer() {
               </div>
             </div>
 
-            {/* Elevation Calibration Box */}
-            <div className="rounded-xl border border-slate-800/80 bg-slate-900/55 p-3">
-              <div className="flex items-center justify-between text-xs">
-                <span className="inline-flex items-center gap-1 font-medium text-slate-200">
-                  <Mountain className="h-3.5 w-3.5 text-cyan-300" />
+            {/* Elevation Calibration */}
+            <div className="rounded-[24px] bg-[#faf6f1]/75 p-4">
+              <div className="flex items-center justify-between text-[13px]">
+                <span className="inline-flex items-center gap-1.5 font-medium text-[#5c4033]">
+                  <Mountain className="h-3.5 w-3.5 text-[#8b9d77]" />
                   观景台海拔校准
                 </span>
                 {forecast && (
-                  <span className="tabular-nums text-[11px] text-slate-400">
+                  <span className="tabular-nums text-[12px] text-[#5c4033]/62">
                     DEM {forecast.location.demElevationM}m · 落差 {forecast.location.prominenceM}m
                   </span>
                 )}
               </div>
-              <div className="mt-2 flex items-center gap-2">
+              <div className="mt-3 flex items-center gap-2">
                 <input
                   type="number"
                   value={customElevInput}
                   onChange={(e) => setCustomElevInput(e.target.value)}
                   placeholder={
                     forecast
-                      ? `默认 ${forecast.location.demElevationM}m（陡峰建议手动输入）`
-                      : '可选：输入真实峰顶海拔 (m)'
+                      ? `默认 ${forecast.location.demElevationM}m`
+                      : '可选：峰顶海拔 (m)'
                   }
-                  className="flex-1 rounded-lg border border-slate-700/80 bg-slate-950/80 px-2.5 py-1.5 text-xs text-slate-100 outline-none focus:border-cyan-400"
+                  className="rounded-input-compact flex-1 tabular-nums"
                 />
                 <button
                   type="button"
                   onClick={handleApplyElevation}
-                  className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-medium text-cyan-200 transition hover:bg-cyan-500/20 cursor-pointer"
+                  className="handmade-btn-secondary handmade-btn-sm"
                 >
                   应用
                 </button>
@@ -491,34 +494,35 @@ export function MapExplorer() {
 
             {/* Forecast summary */}
             {probeLoading ? (
-              <div className="space-y-3 py-6 text-center">
-                <Loader2 className="mx-auto h-6 w-6 animate-spin text-cyan-300" />
-                <p className="text-xs text-slate-400">
-                  正在并发拉取 Open-Meteo 气压层与远端光路云量…
+              <div className="space-y-3 py-8 text-center">
+                <Loader2 className="mx-auto h-6 w-6 animate-spin text-[#8b9d77]" />
+                <p className="text-[14px] text-[#5c4033]/68">
+                  正在并发拉取气压层与远端光路云量…
                 </p>
               </div>
             ) : probeError ? (
-              <div className="rounded-xl border border-rose-500/30 bg-rose-950/35 p-3 text-xs text-rose-200">
+              <div className="rounded-[22px] bg-[#d4a373]/22 p-4 text-[14px] text-[#5c4033]">
                 {probeError}
               </div>
             ) : forecast && selectedDay ? (
               <>
-                <div className="flex items-center justify-between rounded-xl bg-slate-900/65 px-3 py-2.5 text-xs">
-                  <div>
-                    <span className="text-base font-semibold tabular-nums text-slate-50">
+                <div className="flex items-center justify-between rounded-[22px] bg-[#faf6f1]/78 px-4 py-3">
+                  <div className="flex items-baseline gap-2.5">
+                    <span className="font-editorial text-[26px] font-medium tabular-nums text-[#5c4033]">
                       {forecast.current.temperature.toFixed(1)}°C
                     </span>
-                    <span className="ml-2 text-slate-400">
+                    <span className="text-[14px] text-[#5c4033]/72">
                       {describeWeatherCode(forecast.current.weatherCode)}
                     </span>
                   </div>
-                  <div className="tabular-nums text-[11px] text-slate-400">
-                    湿 {forecast.current.relativeHumidity}% · 风 {forecast.current.windSpeed.toFixed(0)}km/h
+                  <div className="tabular-nums text-[13px] text-[#5c4033]/68">
+                    湿 {forecast.current.relativeHumidity}% · 风{' '}
+                    {forecast.current.windSpeed.toFixed(0)} km/h
                   </div>
                 </div>
 
                 {/* Day toggle */}
-                <div className="flex items-center gap-1 rounded-xl border border-slate-800/80 bg-slate-900/60 p-1">
+                <div className="flex items-center gap-1 rounded-full bg-[#faf6f1]/72 p-1">
                   {([0, 1] as Array<0 | 1>).map((idx) => {
                     const d = forecast.days[idx];
                     if (!d) return null;
@@ -527,10 +531,10 @@ export function MapExplorer() {
                         key={d.date}
                         type="button"
                         onClick={() => setDayTab(idx)}
-                        className={`flex-1 rounded-lg py-1.5 text-xs font-medium transition cursor-pointer ${
+                        className={`organic-pill flex-1 cursor-pointer rounded-full py-1.5 text-[13px] font-medium ${
                           dayTab === idx
-                            ? 'bg-slate-800 text-cyan-200 ring-1 ring-cyan-400/30'
-                            : 'text-slate-400 hover:text-slate-200'
+                            ? 'bg-[#5c4033] text-[#faf6f1]'
+                            : 'text-[#5c4033]/72 hover:bg-[#8b9d77]/20 hover:text-[#5c4033]'
                         }`}
                       >
                         {idx === 0 ? '今日' : '明日'} ({d.date.slice(5)})
@@ -558,21 +562,21 @@ export function MapExplorer() {
 
             {/* Quick subscribed list */}
             {subscriptions.length > 0 && (
-              <div className="border-t border-slate-800/80 pt-3">
-                <div className="mb-2 flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
-                  <BookmarkCheck className="h-3.5 w-3.5 text-amber-300" />
+              <div className="border-t border-[#5c4033]/12 pt-4">
+                <div className="mb-2.5 flex items-center gap-1.5 text-[13px] font-medium text-[#5c4033]/72">
+                  <BookmarkCheck className="h-3.5 w-3.5 text-[#8b9d77]" />
                   <span>快速跳转已订阅 ({subscriptions.length})</span>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-2">
                   {subscriptions.map((loc) => (
                     <button
                       key={loc.id}
                       type="button"
                       onClick={() => handleSelectSubscription(loc)}
-                      className={`rounded-lg border px-2.5 py-1 text-[11px] transition cursor-pointer ${
+                      className={`organic-pill cursor-pointer rounded-full px-3 py-1 text-[13px] font-medium ${
                         existingSub?.id === loc.id
-                          ? 'border-amber-400/45 bg-amber-500/15 text-amber-200'
-                          : 'border-slate-800 bg-slate-900/60 text-slate-300 hover:border-slate-600'
+                          ? 'bg-[#5c4033] text-[#faf6f1]'
+                          : 'bg-[#faf6f1]/80 text-[#5c4033] hover:bg-[#8b9d77]/22'
                       }`}
                     >
                       {loc.name}

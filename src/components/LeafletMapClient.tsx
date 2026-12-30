@@ -50,7 +50,6 @@ export default function LeafletMapClient({
     onSelectSubRef.current = onSelectSubscription;
   }, [onSelectSubscription]);
 
-  // Initialize Leaflet map once (safe under React 19 StrictMode)
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
 
@@ -72,7 +71,6 @@ export default function LeafletMapClient({
 
     mapRef.current = map;
 
-    // Ensure tiles compute dimensions properly after flex layout settles
     setTimeout(() => {
       map.invalidateSize();
     }, 120);
@@ -88,7 +86,6 @@ export default function LeafletMapClient({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Switch basemap tile layer
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -114,7 +111,6 @@ export default function LeafletMapClient({
     }
   }, [basemap]);
 
-  // Smooth pan/zoom when external center changes (search / locate / deep link)
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -127,7 +123,7 @@ export default function LeafletMapClient({
     }
   }, [center.lat, center.lon, zoom]);
 
-  // Render subscribed spot markers
+  // Organic warm-paper markers (Bark + Terracotta/Cream, NO pure black)
   useEffect(() => {
     const group = subLayerRef.current;
     if (!group) return;
@@ -136,11 +132,11 @@ export default function LeafletMapClient({
     for (const loc of subscriptions) {
       const icon = L.divIcon({
         className: 'skyscape-sub-marker',
-        html: `<div style="display:flex;align-items:center;gap:4px;transform:translate(-10px,-10px);white-space:nowrap;pointer-events:auto;">
-          <span style="display:inline-flex;width:18px;height:18px;border-radius:9999px;background:#f59e0b;border:2px solid #0b1222;box-shadow:0 0 12px rgba(245,158,11,0.75);"></span>
-          <span style="background:rgba(11,18,34,0.88);color:#fef3c7;border:1px solid rgba(245,158,11,0.45);padding:1px 6px;border-radius:6px;font-size:11px;font-weight:600;box-shadow:0 4px 12px rgba(0,0,0,0.45);">${escapeHtml(loc.name)}</span>
+        html: `<div style="display:flex;align-items:center;gap:5px;width:max-content;transform:translate(-7px,-7px);white-space:nowrap;pointer-events:auto;">
+          <span style="display:inline-flex;flex-shrink:0;width:14px;height:14px;border-radius:60% 40% 55% 45% / 45% 55% 45% 55%;background:#d4a373;border:2px solid #5c4033;"></span>
+          <span style="background:rgba(250,246,241,0.94);color:#5c4033;border:1px solid rgba(92,64,51,0.22);padding:2px 9px;border-radius:999px;font-size:12px;font-weight:500;box-shadow:0 4px 14px rgba(92,64,51,0.12);">${escapeHtml(loc.name)}</span>
         </div>`,
-        iconSize: [20, 20],
+        iconSize: [18, 18],
         iconAnchor: [0, 0],
       });
 
@@ -153,7 +149,7 @@ export default function LeafletMapClient({
     }
   }, [subscriptions]);
 
-  // Render pulsing probe marker at selected coordinates
+  // Organic pulsing sage probe marker
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -168,12 +164,12 @@ export default function LeafletMapClient({
 
     const icon = L.divIcon({
       className: 'skyscape-probe-marker',
-      html: `<div style="position:relative;width:24px;height:24px;">
+      html: `<div style="position:relative;width:26px;height:26px;">
         <div class="probe-pulse-ring"></div>
-        <div style="position:absolute;inset:5px;border-radius:9999px;background:#22d3ee;border:2.5px solid #ffffff;box-shadow:0 0 16px rgba(34,211,238,0.9);"></div>
+        <div style="position:absolute;inset:5px;border-radius:58% 42% 54% 46% / 46% 56% 44% 54%;background:#5c4033;border:2.5px solid #faf6f1;"></div>
       </div>`,
-      iconSize: [24, 24],
-      iconAnchor: [12, 12],
+      iconSize: [26, 26],
+      iconAnchor: [13, 13],
     });
 
     if (probeMarkerRef.current) {

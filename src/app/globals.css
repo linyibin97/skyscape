@@ -2,25 +2,83 @@
 @import "leaflet/dist/leaflet.css";
 
 :root {
-  --bg-obsidian: #070b14;
-  --bg-surface: rgba(13, 21, 38, 0.72);
-  --bg-surface-strong: rgba(15, 24, 44, 0.92);
-  --border-subtle: rgba(148, 163, 184, 0.14);
-  --border-hover: rgba(148, 163, 184, 0.28);
-  --text-primary: #f1f5f9;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
-  --color-sunrise: #f59e0b;
-  --color-sunset: #f43f5e;
-  --color-cloudsea: #22d3ee;
-  --color-rime: #7dd3fc;
+  /* Natural Organic Palette */
+  --color-bark: #5c4033;
+  --color-cream: #faf6f1;
+  --color-linen: #e9e0d4;
+  --color-sage: #8b9d77;
+  --color-terracotta: #d4a373;
+  --color-lake: #75a191;
+
+  /* Derived Earthy Tones (low saturation) */
+  --color-bark-70: rgba(92, 64, 51, 0.72);
+  --color-bark-55: rgba(92, 64, 51, 0.56);
+  --color-bark-20: rgba(92, 64, 51, 0.20);
+  --color-bark-10: rgba(92, 64, 51, 0.10);
+  --color-linen-hover: #dfe3d6;
+  --color-clay-rose: #b8846f;
+
+  /* Typography — Font Families */
+  --font-serif: var(--font-fraunces), Georgia, 'Songti SC', 'STSong', 'Noto Serif SC', serif;
+  --font-sans: var(--font-inter), -apple-system, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, sans-serif;
+
+  /* Typography — Scale */
+  --text-display: 56px;
+  --leading-display: 1.15;
+  --tracking-display: -0.01em;
+  --text-heading: 40px;
+  --leading-heading: 1.2;
+  --text-subheading: 24px;
+  --leading-subheading: 1.3;
+  --text-body-lg: 17px;
+  --leading-body-lg: 1.7;
+  --text-body: 15px;
+  --leading-body: 1.7;
+  --text-label: 13px;
+  --leading-label: 1.4;
+  --tracking-label: 0.14em;
+
+  /* Typography — Weights */
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+
+  /* Spacing */
+  --spacing-unit: 8px;
+  --spacing-8: 8px;
+  --spacing-16: 16px;
+  --spacing-24: 24px;
+  --spacing-32: 32px;
+  --spacing-48: 48px;
+  --spacing-64: 64px;
+  --spacing-96: 96px;
+  --spacing-128: 128px;
+
+  /* Layout */
+  --page-max-width: 1180px;
+  --section-gap: 112px;
+  --card-padding: 32px;
+  --element-gap: 24px;
+
+  /* Border Radius */
+  --radius-cards: 32px;
+  --radius-buttons: 999px;
+  --radius-inputs: 20px;
+  --radius-images: 32px;
+
+  /* Surfaces */
+  --surface-warm-cream: #faf6f1;
+  --surface-linen: #e9e0d4;
+
+  /* Soft Elevation */
+  --shadow-soft: 0 8px 24px rgba(92, 64, 51, 0.08);
 }
 
 @theme inline {
-  --color-background: var(--bg-obsidian);
-  --color-foreground: var(--text-primary);
-  --font-sans: var(--font-geist-sans), "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+  --color-background: var(--color-cream);
+  --color-foreground: var(--color-bark);
+  --font-sans: var(--font-sans);
+  --font-serif: var(--font-serif);
+  --font-mono: var(--font-sans);
 }
 
 * {
@@ -29,36 +87,274 @@
 
 html,
 body {
-  background: var(--bg-obsidian);
-  color: var(--text-primary);
+  background-color: var(--color-cream);
+  color: var(--color-bark);
+  font-family: var(--font-sans);
   min-height: 100%;
   overflow-x: hidden;
 }
 
-body {
-  background-image:
-    radial-gradient(ellipse 80% 50% at 15% -10%, rgba(245, 158, 11, 0.08), transparent 60%),
-    radial-gradient(ellipse 70% 45% at 85% -5%, rgba(34, 211, 238, 0.09), transparent 58%),
-    radial-gradient(ellipse 60% 40% at 50% 100%, rgba(244, 63, 94, 0.06), transparent 60%);
-  background-attachment: fixed;
+/* Faint unbleached paper / woven fabric grain texture (never a loud pattern) */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0.036;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' fill='%235c4033'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 240px 240px;
 }
 
-.glass-card {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+h1,
+h2,
+h3,
+h4,
+.font-editorial {
+  font-family: var(--font-serif);
 }
 
-.glass-card-strong {
-  background: var(--bg-surface-strong);
-  border: 1px solid var(--border-subtle);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+:focus-visible {
+  outline: 2px solid #8b9d77;
+  outline-offset: 2px;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* =========================================
+   Signature Component: Paper Card
+   Hover darkens softly to sage 12% over linen — NO movement!
+   ========================================= */
+.paper-card {
+  background-color: #e9e0d4;
+  border-radius: 32px;
+  border: none;
+  padding: 28px;
+  box-shadow: 0 8px 24px rgba(92, 64, 51, 0.08);
+  transition: background-color 300ms ease-out;
+}
+
+.paper-card:hover {
+  background-color: #dde1d6;
+}
+
+.paper-card-steady {
+  background-color: #e9e0d4;
+  border-radius: 32px;
+  border: none;
+  box-shadow: 0 8px 24px rgba(92, 64, 51, 0.08);
+}
+
+.paper-inset {
+  background-color: rgba(250, 246, 241, 0.72);
+  border-radius: 22px;
+  border: none;
+}
+
+@media (min-width: 640px) {
+  .paper-card {
+    padding: 32px;
+  }
+}
+
+/* =========================================
+   Signature Component: Handmade Button
+   Deep bark fill, warm cream text, 999px pill, NO border, NO shadow.
+   Hover: lighter bark (90%) only. Active: sage fill. NO displacement!
+   ========================================= */
+.handmade-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background-color: #5c4033;
+  color: #faf6f1;
+  border-radius: 999px;
+  border: none;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  padding: 14px 28px;
+  cursor: pointer;
+  transition: background-color 300ms ease-out, color 300ms ease-out;
+}
+
+.handmade-btn:hover:not(:disabled) {
+  background-color: rgba(92, 64, 51, 0.90);
+}
+
+.handmade-btn:active:not(:disabled) {
+  background-color: #8b9d77;
+  color: #faf6f1;
+}
+
+.handmade-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.handmade-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background-color: #faf6f1;
+  color: #5c4033;
+  border-radius: 999px;
+  border: 1px solid rgba(92, 64, 51, 0.20);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  padding: 13px 24px;
+  cursor: pointer;
+  transition: background-color 300ms ease-out, border-color 300ms ease-out;
+}
+
+.handmade-btn-secondary:hover:not(:disabled) {
+  background-color: rgba(139, 157, 119, 0.16);
+  border-color: rgba(92, 64, 51, 0.28);
+}
+
+.handmade-btn-secondary:active:not(:disabled) {
+  background-color: rgba(139, 157, 119, 0.28);
+}
+
+.handmade-btn-secondary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.handmade-btn-sm {
+  padding: 9px 18px;
+  font-size: 13px;
+}
+
+.handmade-btn-clay {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background-color: rgba(212, 163, 115, 0.26);
+  color: #5c4033;
+  border-radius: 999px;
+  border: none;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  padding: 10px 20px;
+  cursor: pointer;
+  transition: background-color 300ms ease-out;
+}
+
+.handmade-btn-clay:hover:not(:disabled) {
+  background-color: rgba(212, 163, 115, 0.42);
+}
+
+.handmade-btn-clay:active:not(:disabled) {
+  background-color: rgba(139, 157, 119, 0.35);
+}
+
+/* Soft pill tab — hover only tints background, NO displacement */
+.organic-pill {
+  transition: background-color 300ms ease-out, color 300ms ease-out, border-color 300ms ease-out;
+}
+
+/* =========================================
+   Signature Component: Rounded Input
+   ========================================= */
+.rounded-input {
+  background-color: #faf6f1;
+  border: 1px solid rgba(92, 64, 51, 0.20);
+  border-radius: 20px;
+  padding: 14px 18px;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  color: #5c4033;
+  transition: border-color 300ms ease-out, box-shadow 300ms ease-out;
+}
+
+.rounded-input::placeholder {
+  color: rgba(92, 64, 51, 0.48);
+}
+
+.rounded-input:focus,
+.rounded-input:focus-within {
+  border-color: #8b9d77;
+  box-shadow: 0 0 0 3px rgba(139, 157, 119, 0.20);
+  outline: none;
+}
+
+.rounded-input-compact {
+  background-color: #faf6f1;
+  border: 1px solid rgba(92, 64, 51, 0.20);
+  border-radius: 20px;
+  padding: 8px 14px;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  color: #5c4033;
+  transition: border-color 300ms ease-out, box-shadow 300ms ease-out;
+}
+
+.rounded-input-compact::placeholder {
+  color: rgba(92, 64, 51, 0.46);
+}
+
+.rounded-input-compact:focus {
+  border-color: #8b9d77;
+  box-shadow: 0 0 0 3px rgba(139, 157, 119, 0.20);
+  outline: none;
+}
+
+/* =========================================
+   Signature Component: Blob Badge
+   Irregular organic shape, NO border, NO shadow.
+   ========================================= */
+.blob-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 14px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  color: #5c4033;
+  border: none;
+  box-shadow: none;
+  border-radius: 60% 40% 55% 45% / 45% 55% 45% 55%;
+}
+
+.blob-badge-alt {
+  border-radius: 48% 52% 42% 58% / 56% 42% 58% 44%;
+}
+
+.blob-sage {
+  background-color: rgba(139, 157, 119, 0.20);
+}
+
+.blob-terracotta {
+  background-color: rgba(212, 163, 115, 0.24);
+}
+
+.blob-lake {
+  background-color: rgba(117, 161, 145, 0.20);
+}
+
+.blob-linen {
+  background-color: #e9e0d4;
+}
+
+.blob-icon {
+  border-radius: 56% 44% 62% 38% / 44% 58% 42% 56%;
+}
+
+.organic-bar {
+  transition: width 300ms ease-out;
 }
 
 /* Scrollbar refinement */
@@ -68,88 +364,102 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: transparent;
+  background: #faf6f1;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.22);
-  border-radius: 9999px;
+  background: rgba(92, 64, 51, 0.22);
+  border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.36);
+  background: rgba(92, 64, 51, 0.36);
 }
 
-/* Leaflet Observatory Dark Overrides */
+/* Leaflet Natural Organic Overrides */
 .leaflet-container {
-  background: #0a101d;
-  font-family: inherit;
+  background: #e9e0d4;
+  font-family: var(--font-sans);
 }
 
 .leaflet-popup-content-wrapper {
-  background: rgba(11, 18, 34, 0.94);
-  color: #f1f5f9;
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  border-radius: 12px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  background: #faf6f1;
+  color: #5c4033;
+  border: 1px solid rgba(92, 64, 51, 0.16);
+  border-radius: 24px;
+  box-shadow: 0 8px 24px rgba(92, 64, 51, 0.10);
 }
 
 .leaflet-popup-tip {
-  background: rgba(11, 18, 34, 0.94);
-  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: #faf6f1;
+  border: 1px solid rgba(92, 64, 51, 0.16);
 }
 
 .leaflet-popup-close-button {
-  color: #94a3b8 !important;
+  color: #5c4033 !important;
 }
 
 .leaflet-control-zoom {
-  border: 1px solid rgba(148, 163, 184, 0.2) !important;
-  border-radius: 10px !important;
+  border: 1px solid rgba(92, 64, 51, 0.18) !important;
+  border-radius: 20px !important;
   overflow: hidden;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35) !important;
+  box-shadow: 0 8px 24px rgba(92, 64, 51, 0.08) !important;
 }
 
 .leaflet-control-zoom a {
-  background: rgba(11, 18, 34, 0.88) !important;
-  color: #e2e8f0 !important;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.14) !important;
+  background: #faf6f1 !important;
+  color: #5c4033 !important;
+  border-bottom: 1px solid rgba(92, 64, 51, 0.12) !important;
+  transition: background-color 300ms ease-out;
 }
 
 .leaflet-control-zoom a:hover {
-  background: rgba(30, 41, 59, 0.95) !important;
-  color: #ffffff !important;
+  background: #e9e0d4 !important;
+  color: #5c4033 !important;
 }
 
 .leaflet-control-attribution {
-  background: rgba(7, 11, 20, 0.72) !important;
-  color: #64748b !important;
-  font-size: 10px !important;
+  background: rgba(250, 246, 241, 0.86) !important;
+  color: rgba(92, 64, 51, 0.68) !important;
+  font-size: 11px !important;
+  border-top-left-radius: 14px;
 }
 
 .leaflet-control-attribution a {
-  color: #94a3b8 !important;
+  color: #5c4033 !important;
 }
 
-@keyframes skyscape-pulse {
-  0% {
-    transform: scale(0.95);
-    opacity: 0.9;
-  }
-  70% {
-    transform: scale(2.2);
-    opacity: 0;
-  }
+@keyframes organic-breath {
+  0%,
   100% {
-    transform: scale(2.2);
-    opacity: 0;
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 0.22;
   }
 }
 
 .probe-pulse-ring {
   position: absolute;
   inset: 0;
-  border-radius: 9999px;
-  background: rgba(34, 211, 238, 0.45);
-  animation: skyscape-pulse 1.8s ease-out infinite;
+  border-radius: 58% 42% 54% 46% / 46% 56% 44% 54%;
+  background: rgba(139, 157, 119, 0.42);
+  animation: organic-breath 2400ms ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .paper-card,
+  .handmade-btn,
+  .handmade-btn-secondary,
+  .handmade-btn-clay,
+  .organic-pill,
+  .rounded-input,
+  .rounded-input-compact,
+  .organic-bar {
+    transition-duration: 0ms !important;
+  }
+
+  .probe-pulse-ring {
+    animation: none !important;
+  }
 }

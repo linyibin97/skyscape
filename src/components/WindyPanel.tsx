@@ -6,7 +6,7 @@ import {
   buildWindyEmbedUrl,
 } from '@/lib/presets';
 import type { WindyOverlay } from '@/types/weather';
-import { ExternalLink, Layers, Sparkles, Wind } from 'lucide-react';
+import { ExternalLink, Layers, Leaf, Wind } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 
 export function WindyPanel({
@@ -23,33 +23,33 @@ export function WindyPanel({
   const deepLinks = useMemo(() => buildWindyDeepLinks(lat, lon, 9), [lat, lon]);
 
   return (
-    <section className="glass-card overflow-hidden rounded-2xl">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 px-5 py-4">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-500/15 text-rose-300 ring-1 ring-rose-400/25">
-            <Wind className="h-4 w-4" />
+    <section className="paper-card-steady overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#5c4033]/12 px-6 py-5 sm:px-8">
+        <div className="flex items-center gap-3">
+          <div className="blob-icon flex h-10 w-10 items-center justify-center bg-[#d4a373]/28 text-[#5c4033]">
+            <Wind className="h-4.5 w-4.5" />
           </div>
           <div>
-            <h3 className="text-sm font-semibold text-slate-100 sm:text-base">
+            <h3 className="font-editorial text-[24px] font-medium leading-[1.2] text-[#5c4033]">
               Windy 云图协同与会员深链
             </h3>
-            <p className="text-xs text-slate-400">
-              内嵌免费图层快速核验；点击下方专业图层直达 Windy 官网复用浏览器 Premium 会员
+            <p className="mt-1 text-[14px] text-[#5c4033]/68">
+              内嵌免费图层快速核验；点击下方链接直达 Windy 官网复用浏览器 Premium 会员
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1 rounded-xl border border-slate-800/80 bg-slate-900/70 p-1">
-          <Layers className="ml-1.5 mr-0.5 h-3.5 w-3.5 text-slate-400" />
+        <div className="flex flex-wrap items-center gap-1 rounded-full bg-[#faf6f1]/80 p-1">
+          <Layers className="ml-2 mr-0.5 h-3.5 w-3.5 text-[#8b9d77]" />
           {WINDY_EMBED_OVERLAYS.map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => setOverlay(item.id)}
-              className={`rounded-lg px-2.5 py-1 text-xs font-medium transition cursor-pointer ${
+              className={`organic-pill cursor-pointer rounded-full px-3 py-1 text-[13px] font-medium ${
                 overlay === item.id
-                  ? 'bg-rose-500/22 text-rose-200 ring-1 ring-rose-400/35'
-                  : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                  ? 'bg-[#5c4033] text-[#faf6f1]'
+                  : 'text-[#5c4033]/72 hover:bg-[#8b9d77]/20 hover:text-[#5c4033]'
               }`}
             >
               {item.label}
@@ -58,7 +58,7 @@ export function WindyPanel({
         </div>
       </div>
 
-      <div className="relative h-[380px] w-full bg-slate-950 sm:h-[440px]">
+      <div className="relative h-[380px] w-full bg-[#e9e0d4] sm:h-[440px]">
         <iframe
           key={`${lat.toFixed(3)}-${lon.toFixed(3)}-${overlay}`}
           title={`Windy ${locationName} ${overlay} 云图`}
@@ -69,29 +69,29 @@ export function WindyPanel({
         />
       </div>
 
-      <div className="border-t border-slate-800/80 bg-slate-950/50 p-4">
-        <div className="mb-3 flex items-center gap-1.5 text-xs text-amber-200/90">
-          <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+      <div className="border-t border-[#5c4033]/12 bg-[#faf6f1]/55 p-6 sm:p-8">
+        <div className="mb-4 flex items-center gap-2 text-[14px] font-medium text-[#5c4033]/80">
+          <Leaf className="h-4 w-4 text-[#8b9d77]" />
           <span>
-            Windy Premium 会员专属推荐（新标签直达当前坐标，自动复用 1h 步长 / ECMWF / 探空图）：
+            Windy Premium 会员专属深链（新标签打开当前坐标，复用 1h 步长 / ECMWF / 探空图）：
           </span>
         </div>
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {deepLinks.map((link) => (
             <a
               key={link.id}
               href={link.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="group flex flex-col justify-between rounded-xl border border-slate-800/90 bg-slate-900/65 p-3 transition hover:border-cyan-400/40 hover:bg-slate-800/75"
+              className="organic-pill flex flex-col justify-between rounded-[24px] bg-[#e9e0d4] p-4 hover:bg-[#dde1d6]"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-slate-100 group-hover:text-cyan-200">
+                <span className="font-editorial text-[16px] font-medium text-[#5c4033]">
                   {link.label}
                 </span>
-                <ExternalLink className="h-3.5 w-3.5 shrink-0 text-slate-500 transition group-hover:text-cyan-300" />
+                <ExternalLink className="h-3.5 w-3.5 shrink-0 text-[#8b9d77]" />
               </div>
-              <p className="mt-1 text-[11px] leading-relaxed text-slate-400">{link.desc}</p>
+              <p className="mt-2 text-[13px] leading-[1.6] text-[#5c4033]/70">{link.desc}</p>
             </a>
           ))}
         </div>

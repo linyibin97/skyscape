@@ -36,12 +36,12 @@ import { WindyPanel } from './WindyPanel';
 
 function FactorStatusBadge({ status }: { status: PredictionFactor['status'] }) {
   if (status === 'good') {
-    return <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />;
+    return <CheckCircle2 className="h-4 w-4 shrink-0 text-[#6e8558]" />;
   }
   if (status === 'warn') {
-    return <Info className="h-3.5 w-3.5 shrink-0 text-amber-400" />;
+    return <Info className="h-4 w-4 shrink-0 text-[#b57a49]" />;
   }
-  return <AlertCircle className="h-3.5 w-3.5 shrink-0 text-rose-400" />;
+  return <AlertCircle className="h-4 w-4 shrink-0 text-[#a56651]" />;
 }
 
 export function LocationDetailView() {
@@ -59,7 +59,8 @@ export function LocationDetailView() {
       : undefined;
 
   const existingSub = findByCoord(lat, lon);
-  const displayName = existingSub?.name || queryName || `观景点 (${lat.toFixed(2)}°, ${lon.toFixed(2)}°)`;
+  const displayName =
+    existingSub?.name || queryName || `观景点 (${lat.toFixed(2)}°, ${lon.toFixed(2)}°)`;
 
   const [elevInput, setElevInput] = useState(
     queryElev !== undefined
@@ -96,7 +97,6 @@ export function LocationDetailView() {
       const typed = data as LocationForecastResponse;
       setForecast(typed);
 
-      // Auto-focus highest-probability landscape on day 0
       const d0 = typed.days[0];
       if (d0) {
         let best: LandscapeType = 'sunrise';
@@ -150,28 +150,32 @@ export function LocationDetailView() {
   const activeMeta = LANDSCAPE_META[activeLandscape];
 
   return (
-    <div className="mx-auto max-w-[1440px] space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+    <div className="mx-auto max-w-[1180px] space-y-16 px-6 py-12 sm:px-10 sm:py-16 lg:space-y-24">
       {/* Top Breadcrumb & Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <header className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
         <div>
           <Link
             href="/"
-            className="inline-flex items-center gap-1 text-xs text-slate-400 transition hover:text-cyan-200"
+            className="inline-flex items-center gap-1.5 text-[14px] text-[#5c4033]/68 transition-colors duration-300 hover:text-[#5c4033]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            <span>返回订阅看板</span>
+            <span>返回观测看板</span>
           </Link>
-          <h1 className="mt-2 flex flex-wrap items-center gap-2.5 text-2xl font-bold tracking-tight text-slate-50 sm:text-3xl">
-            <span>{displayName}</span>
+
+          <div className="mt-3 flex flex-wrap items-center gap-3.5">
+            <h1 className="font-editorial text-[40px] font-normal leading-[1.15] tracking-[-0.01em] text-[#5c4033] sm:text-[52px]">
+              {displayName}
+            </h1>
             {forecast && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-slate-700/80 bg-slate-900/70 px-2.5 py-0.5 text-xs font-normal text-slate-300 tabular-nums">
-                <Mountain className="h-3.5 w-3.5 text-cyan-300" />
+              <span className="blob-badge blob-sage tabular-nums">
+                <Mountain className="h-3.5 w-3.5" />
                 {forecast.location.elevationM}m
-                {forecast.location.isCustomElevation ? ' (已校准)' : ' (DEM)'}
+                {forecast.location.isCustomElevation ? ' · 已校准' : ' · DEM'}
               </span>
             )}
-          </h1>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400 tabular-nums">
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-[14px] tabular-nums text-[#5c4033]/68">
             <span>
               坐标 {lat.toFixed(4)}°, {lon.toFixed(4)}°
             </span>
@@ -179,26 +183,26 @@ export function LocationDetailView() {
               <>
                 <span>谷底参考 {forecast.location.valleyElevationM}m</span>
                 <span>地形落差 {forecast.location.prominenceM}m</span>
-                <span>时区 {forecast.location.timezone}</span>
+                <span>{forecast.location.timezone}</span>
               </>
             )}
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5 rounded-xl border border-slate-800/90 bg-slate-900/70 px-2.5 py-1.5">
-            <span className="text-[11px] text-slate-400">海拔(m)</span>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="rounded-input-compact flex items-center gap-2 py-1.5">
+            <span className="text-[12px] font-medium text-[#5c4033]/65">海拔(m)</span>
             <input
               type="number"
               value={elevInput}
               onChange={(e) => setElevInput(e.target.value)}
               placeholder={forecast ? String(forecast.location.demElevationM) : '自动'}
-              className="w-16 bg-transparent text-xs text-slate-100 outline-none tabular-nums"
+              className="w-16 bg-transparent text-[14px] tabular-nums text-[#5c4033] outline-none"
             />
             <button
               type="button"
               onClick={handleApplyElev}
-              className="rounded-md bg-slate-800 px-2 py-0.5 text-[11px] text-cyan-200 hover:bg-cyan-500/20 cursor-pointer"
+              className="organic-pill cursor-pointer rounded-full bg-[#e9e0d4] px-2.5 py-0.5 text-[12px] font-medium text-[#5c4033] hover:bg-[#8b9d77]/28"
             >
               校准
             </button>
@@ -208,7 +212,7 @@ export function LocationDetailView() {
             type="button"
             onClick={loadForecast}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700/80 bg-slate-900/70 px-3 py-2 text-xs text-slate-200 hover:border-slate-500 cursor-pointer"
+            className="handmade-btn-secondary handmade-btn-sm"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span>刷新</span>
@@ -216,7 +220,7 @@ export function LocationDetailView() {
 
           <Link
             href={`/map?lat=${lat}&lon=${lon}`}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700/80 bg-slate-900/70 px-3 py-2 text-xs text-slate-200 hover:border-cyan-400/40 hover:text-cyan-200"
+            className="handmade-btn-secondary handmade-btn-sm"
           >
             <MapPin className="h-3.5 w-3.5" />
             <span>地图查看</span>
@@ -225,11 +229,9 @@ export function LocationDetailView() {
           <button
             type="button"
             onClick={handleToggleSub}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
-              existingSub
-                ? 'border border-rose-400/35 bg-rose-500/12 text-rose-200 hover:bg-rose-500/20'
-                : 'bg-gradient-to-r from-cyan-500 to-sky-400 text-slate-950 hover:brightness-110'
-            }`}
+            className={
+              existingSub ? 'handmade-btn-clay handmade-btn-sm' : 'handmade-btn handmade-btn-sm'
+            }
           >
             {existingSub ? (
               <>
@@ -244,76 +246,92 @@ export function LocationDetailView() {
             )}
           </button>
         </div>
-      </div>
+      </header>
 
-      {/* Data notes (e.g. ECMWF fallback notices) */}
+      {/* Data notes */}
       {forecast && forecast.dataNotes.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-400/25 bg-amber-500/8 px-3.5 py-2 text-xs text-amber-200/90">
-          <Info className="h-3.5 w-3.5 shrink-0" />
+        <div className="flex flex-wrap items-center gap-2.5 rounded-[22px] bg-[#d4a373]/18 px-5 py-3 text-[14px] text-[#5c4033]">
+          <Info className="h-4 w-4 shrink-0 text-[#8c5a32]" />
           <span>{forecast.dataNotes.join(' · ')}</span>
         </div>
       )}
 
       {loading && !forecast ? (
-        <div className="glass-card flex h-72 flex-col items-center justify-center rounded-3xl">
-          <Loader2 className="h-7 w-7 animate-spin text-cyan-300" />
-          <p className="mt-3 text-xs text-slate-400">正在运行四大景观物理气象模型…</p>
+        <div className="paper-card-steady flex h-72 flex-col items-center justify-center">
+          <Loader2 className="h-7 w-7 animate-spin text-[#8b9d77]" />
+          <p className="mt-4 text-[15px] text-[#5c4033]/72">
+            正在演算四大景观气象指标…
+          </p>
         </div>
       ) : error ? (
-        <div className="rounded-2xl border border-rose-500/30 bg-rose-950/40 p-6 text-sm text-rose-200">
+        <div className="paper-card-steady p-8 text-[16px] text-[#5c4033]">
           预测加载失败：{error}
         </div>
       ) : forecast && selectedDay && activeScore ? (
         <>
           {/* Current Conditions Strip */}
-          <section className="glass-card grid grid-cols-2 gap-4 rounded-2xl p-4 sm:grid-cols-3 lg:grid-cols-6">
+          <section className="paper-card-steady grid grid-cols-2 gap-6 p-6 sm:grid-cols-3 sm:p-8 lg:grid-cols-6">
             <div>
-              <div className="text-[11px] text-slate-400">实时气温</div>
-              <div className="mt-0.5 text-xl font-bold tabular-nums text-slate-50">
-                {forecast.current.temperature.toFixed(1)}°C
+              <div className="text-[12px] font-medium tracking-[0.12em] text-[#5c4033]/58">
+                实时气温
               </div>
-              <div className="text-[11px] text-slate-400">
+              <div className="font-editorial mt-1.5 text-[32px] font-normal leading-none tabular-nums text-[#5c4033]">
+                {forecast.current.temperature.toFixed(1)}°
+              </div>
+              <div className="mt-1.5 text-[13px] text-[#5c4033]/70">
                 {describeWeatherCode(forecast.current.weatherCode)}
               </div>
             </div>
             <div>
-              <div className="text-[11px] text-slate-400">相对湿度</div>
-              <div className="mt-0.5 text-xl font-bold tabular-nums text-cyan-200">
+              <div className="text-[12px] font-medium tracking-[0.12em] text-[#5c4033]/58">
+                相对湿度
+              </div>
+              <div className="font-editorial mt-1.5 text-[32px] font-normal leading-none tabular-nums text-[#4e613e]">
                 {forecast.current.relativeHumidity}%
               </div>
-              <div className="text-[11px] text-slate-500">总云量 {forecast.current.cloudCover}%</div>
+              <div className="mt-1.5 text-[13px] text-[#5c4033]/65">
+                总云量 {forecast.current.cloudCover}%
+              </div>
             </div>
             <div>
-              <div className="text-[11px] text-slate-400">10m 风速</div>
-              <div className="mt-0.5 inline-flex items-baseline gap-1 text-xl font-bold tabular-nums text-slate-100">
-                <Wind className="h-4 w-4 text-slate-400" />
+              <div className="text-[12px] font-medium tracking-[0.12em] text-[#5c4033]/58">
+                10m 风速
+              </div>
+              <div className="font-editorial mt-1.5 inline-flex items-baseline gap-1 text-[28px] font-normal leading-none tabular-nums text-[#5c4033]">
+                <Wind className="h-4 w-4 text-[#8b9d77]" />
                 {forecast.current.windSpeed.toFixed(1)}
-                <span className="text-xs font-normal text-slate-400">km/h</span>
+                <span className="font-sans text-[13px] text-[#5c4033]/60">km/h</span>
               </div>
             </div>
             <div>
-              <div className="text-[11px] text-slate-400">水平能见度</div>
-              <div className="mt-0.5 text-xl font-bold tabular-nums text-slate-100">
+              <div className="text-[12px] font-medium tracking-[0.12em] text-[#5c4033]/58">
+                水平能见度
+              </div>
+              <div className="font-editorial mt-1.5 text-[28px] font-normal leading-none tabular-nums text-[#5c4033]">
                 {(forecast.current.visibility / 1000).toFixed(1)}
-                <span className="ml-0.5 text-xs font-normal text-slate-400">km</span>
+                <span className="ml-0.5 font-sans text-[13px] text-[#5c4033]/60">km</span>
               </div>
             </div>
             <div>
-              <div className="text-[11px] text-amber-300/80">当日日出 / 方位</div>
-              <div className="mt-0.5 text-lg font-bold tabular-nums text-amber-200">
+              <div className="text-[12px] font-medium tracking-[0.12em] text-[#8c5a32]">
+                当日日出 / 方位
+              </div>
+              <div className="font-editorial mt-1.5 text-[26px] font-normal leading-none tabular-nums text-[#5c4033]">
                 {selectedDay.sunrise}
               </div>
-              <div className="text-[11px] text-slate-400 tabular-nums">
+              <div className="mt-1.5 text-[13px] tabular-nums text-[#5c4033]/65">
                 {formatCompassDirection(selectedDay.sunriseAzimuthDeg)}偏{' '}
                 {selectedDay.sunriseAzimuthDeg}°
               </div>
             </div>
             <div>
-              <div className="text-[11px] text-rose-300/80">当日日落 / 方位</div>
-              <div className="mt-0.5 text-lg font-bold tabular-nums text-rose-200">
+              <div className="text-[12px] font-medium tracking-[0.12em] text-[#7e4f3f]">
+                当日日落 / 方位
+              </div>
+              <div className="font-editorial mt-1.5 text-[26px] font-normal leading-none tabular-nums text-[#5c4033]">
                 {selectedDay.sunset}
               </div>
-              <div className="text-[11px] text-slate-400 tabular-nums">
+              <div className="mt-1.5 text-[13px] tabular-nums text-[#5c4033]/65">
                 {formatCompassDirection(selectedDay.sunsetAzimuthDeg)}偏{' '}
                 {selectedDay.sunsetAzimuthDeg}°
               </div>
@@ -322,8 +340,21 @@ export function LocationDetailView() {
 
           {/* 7-Day Calendar Strip */}
           <section>
-            <h2 className="mb-3 text-sm font-semibold text-slate-200">未来 7 日景观概率速览（点击切换当日拆解）</h2>
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7">
+            <div className="mb-6 flex items-end justify-between">
+              <div>
+                <div className="text-[13px] font-medium uppercase tracking-[0.14em] text-[#8b9d77]">
+                  Seven Days
+                </div>
+                <h2 className="font-editorial mt-1 text-[32px] font-normal text-[#5c4033]">
+                  未来 7 日景观速览
+                </h2>
+              </div>
+              <span className="hidden text-[13px] text-[#5c4033]/60 sm:block">
+                轻点任意日期切换当日因子拆解
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4 lg:grid-cols-7">
               {forecast.days.map((day, idx) => {
                 const selected = idx === selectedDayIdx;
                 const dLabel = idx === 0 ? '今天' : idx === 1 ? '明天' : day.date.slice(5);
@@ -332,31 +363,47 @@ export function LocationDetailView() {
                     key={day.date}
                     type="button"
                     onClick={() => setSelectedDayIdx(idx)}
-                    className={`rounded-2xl border p-3 text-left transition cursor-pointer ${
+                    className={`organic-pill cursor-pointer rounded-[26px] p-4 text-left ${
                       selected
-                        ? 'border-cyan-400/50 bg-cyan-500/12 shadow-[0_0_24px_rgba(34,211,238,0.16)]'
-                        : 'glass-card hover:border-slate-600/80'
+                        ? 'bg-[#5c4033] text-[#faf6f1]'
+                        : 'bg-[#e9e0d4] text-[#5c4033] hover:bg-[#dde1d6]'
                     }`}
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-slate-100">{dLabel}</span>
-                      <span className="text-[10px] text-slate-400 tabular-nums">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-editorial text-[16px] font-medium">{dLabel}</span>
+                      <span
+                        className={`text-[12px] tabular-nums ${
+                          selected ? 'text-[#faf6f1]/75' : 'text-[#5c4033]/62'
+                        }`}
+                      >
                         {Math.round(day.tempMin)}°/{Math.round(day.tempMax)}°
                       </span>
                     </div>
-                    <div className="mt-1 text-[10px] text-slate-500 tabular-nums">
+                    <div
+                      className={`mt-1 text-[11px] tabular-nums ${
+                        selected ? 'text-[#faf6f1]/68' : 'text-[#5c4033]/55'
+                      }`}
+                    >
                       {day.date.slice(5)} · {describeWeatherCode(day.weatherCode)}
                     </div>
-                    <div className="mt-2.5 space-y-1">
+                    <div className="mt-3 space-y-1">
                       {LANDSCAPE_ORDER.map((t) => {
                         const prob = day.scores[t].probability;
                         const m = LANDSCAPE_META[t];
                         return (
-                          <div key={t} className="flex items-center justify-between text-[11px]">
-                            <span className="text-slate-400">{m.label}</span>
+                          <div key={t} className="flex items-center justify-between text-[13px]">
+                            <span className={selected ? 'text-[#faf6f1]/78' : 'text-[#5c4033]/70'}>
+                              {m.label}
+                            </span>
                             <span
-                              className={`tabular-nums font-semibold ${
-                                prob >= 65 ? m.textClass : 'text-slate-300'
+                              className={`tabular-nums font-medium ${
+                                selected
+                                  ? prob >= 65
+                                    ? 'text-[#d4a373]'
+                                    : 'text-[#faf6f1]'
+                                  : prob >= 65
+                                    ? m.textClass
+                                    : 'text-[#5c4033]/85'
                               }`}
                             >
                               {prob}%
@@ -371,9 +418,9 @@ export function LocationDetailView() {
             </div>
           </section>
 
-          {/* Explainable Factor Breakdown */}
-          <section className="glass-card rounded-3xl p-5 sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 pb-4">
+          {/* Explainable Factor Breakdown (5:7 split inside Paper Card) */}
+          <section className="paper-card-steady p-6 sm:p-8">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#5c4033]/12 pb-5">
               <div className="flex flex-wrap items-center gap-2">
                 {LANDSCAPE_ORDER.map((type) => {
                   const meta = LANDSCAPE_META[type];
@@ -384,10 +431,10 @@ export function LocationDetailView() {
                       key={type}
                       type="button"
                       onClick={() => setActiveLandscape(type)}
-                      className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
+                      className={`organic-pill inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-[14px] font-medium ${
                         isActive
-                          ? `${meta.bgClass} ${meta.borderClass} ${meta.textClass} ${meta.glowShadow}`
-                          : 'border-slate-800 bg-slate-900/60 text-slate-400 hover:text-slate-200'
+                          ? 'bg-[#5c4033] text-[#faf6f1]'
+                          : 'bg-[#faf6f1]/78 text-[#5c4033] hover:bg-[#8b9d77]/22'
                       }`}
                     >
                       <LandscapeIcon type={type} className="h-4 w-4" />
@@ -398,51 +445,48 @@ export function LocationDetailView() {
                 })}
               </div>
 
-              <span className="text-xs text-slate-400 tabular-nums">
-                {selectedDay.date} · 最佳窗口 {activeScore.bestWindow.start}–{activeScore.bestWindow.end}（峰值 {activeScore.bestWindow.peakTime}）
+              <span className="text-[13px] tabular-nums text-[#5c4033]/68">
+                {selectedDay.date} · 最佳窗口 {activeScore.bestWindow.start}–
+                {activeScore.bestWindow.end}（峰值 {activeScore.bestWindow.peakTime}）
               </span>
             </div>
 
-            <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-12">
-              {/* Score Overview */}
-              <div className="flex flex-col justify-between rounded-2xl border border-slate-800/80 bg-slate-900/55 p-5 lg:col-span-4">
+            <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
+              {/* Score Overview (5-col) */}
+              <div className="flex flex-col justify-between rounded-[28px] bg-[#faf6f1]/82 p-6 lg:col-span-5">
                 <div>
-                  <div className="flex items-center justify-between">
-                    <span className={`text-sm font-semibold ${activeMeta.textClass}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={`font-editorial text-[18px] font-medium ${activeMeta.textClass}`}>
                       {activeMeta.label} · {activeMeta.english}
                     </span>
-                    <span
-                      className={`rounded-md border px-2 py-0.5 text-[11px] font-medium ${levelBadgeClass(
-                        activeScore.probability
-                      )}`}
-                    >
+                    <span className={`blob-badge ${levelBadgeClass(activeScore.probability)}`}>
                       {scoreToLevel(activeScore.probability)}
                     </span>
                   </div>
-                  <div className="mt-3 flex items-baseline gap-2">
-                    <span className={`text-5xl font-bold tabular-nums ${activeMeta.textClass}`}>
+                  <div className="mt-4 flex items-baseline gap-1.5">
+                    <span className="font-editorial text-[56px] font-normal leading-none tabular-nums text-[#5c4033]">
                       {activeScore.probability}
                     </span>
-                    <span className="text-lg text-slate-400">%</span>
+                    <span className="text-[20px] text-[#5c4033]/58">%</span>
                   </div>
-                  <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-800">
+                  <div className="mt-4 h-2.5 w-full overflow-hidden rounded-full bg-[#5c4033]/10">
                     <div
-                      className={`h-full rounded-full bg-gradient-to-r ${activeMeta.barClass} transition-all duration-500`}
-                      style={{ width: `${Math.max(3, activeScore.probability)}%` }}
+                      className={`organic-bar h-full rounded-full bg-gradient-to-r ${activeMeta.barClass}`}
+                      style={{ width: `${Math.max(4, activeScore.probability)}%` }}
                     />
                   </div>
-                  <p className="mt-4 text-xs leading-relaxed text-slate-300 sm:text-sm">
+                  <p className="mt-5 text-[15px] leading-[1.7] text-[#5c4033]/82">
                     {activeScore.summary}
                   </p>
                 </div>
 
-                <div className="mt-5 space-y-2 border-t border-slate-800/80 pt-3 text-[11px] text-slate-400">
+                <div className="mt-6 space-y-2 border-t border-[#5c4033]/12 pt-4 text-[13px] text-[#5c4033]/68">
                   {activeScore.azimuthDeg !== undefined && (
-                    <div className="flex items-center gap-1.5 text-amber-200/90">
-                      <Compass className="h-3.5 w-3.5 text-amber-300" />
+                    <div className="flex items-center gap-1.5 text-[#5c4033]">
+                      <Compass className="h-4 w-4 text-[#8b9d77]" />
                       <span className="tabular-nums">
                         太阳方位角 {activeScore.azimuthDeg}°（
-                        {formatCompassDirection(activeScore.azimuthDeg)}方向），已采样前方 120km 与 240km 云量
+                        {formatCompassDirection(activeScore.azimuthDeg)}方向），已按 kirklin/twilit 采样前方 0–400km 8 点光路云量与 CAMS AOD
                       </span>
                     </div>
                   )}
@@ -450,42 +494,44 @@ export function LocationDetailView() {
                 </div>
               </div>
 
-              {/* Factors Grid */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:col-span-8">
+              {/* Factors Grid (7-col) */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-7">
                 {activeScore.factors.map((f) => {
                   const pct = Math.round((f.score / Math.max(1, f.maxScore)) * 100);
                   return (
                     <div
                       key={f.id}
-                      className="flex flex-col justify-between rounded-2xl border border-slate-800/80 bg-slate-900/50 p-4"
+                      className="flex flex-col justify-between rounded-[24px] bg-[#faf6f1]/78 p-5"
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex items-center gap-2">
                             <FactorStatusBadge status={f.status} />
-                            <span className="text-xs font-semibold text-slate-100">{f.label}</span>
+                            <span className="text-[15px] font-medium text-[#5c4033]">
+                              {f.label}
+                            </span>
                           </div>
-                          <span className="tabular-nums text-xs font-semibold text-slate-200">
-                            {f.score} / {f.maxScore}
+                          <span className="font-editorial text-[16px] font-medium tabular-nums text-[#5c4033]">
+                            {f.score}/{f.maxScore}
                           </span>
                         </div>
-                        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                        <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[#5c4033]/10">
                           <div
-                            className={`h-full rounded-full ${
+                            className={`organic-bar h-full rounded-full ${
                               f.status === 'good'
-                                ? 'bg-emerald-400'
+                                ? 'bg-[#8b9d77]'
                                 : f.status === 'warn'
-                                  ? 'bg-amber-400'
-                                  : 'bg-rose-400'
+                                  ? 'bg-[#d4a373]'
+                                  : 'bg-[#b8846f]'
                             }`}
                             style={{ width: `${Math.max(4, pct)}%` }}
                           />
                         </div>
-                        <div className="mt-2 text-xs font-medium tabular-nums text-cyan-200/90">
+                        <div className="mt-3 text-[13px] font-medium tabular-nums text-[#5c4033]">
                           {f.valueText}
                         </div>
                       </div>
-                      <p className="mt-2 text-[11px] leading-relaxed text-slate-400">
+                      <p className="mt-2 text-[13px] leading-[1.65] text-[#5c4033]/72">
                         {f.explanation}
                       </p>
                     </div>
@@ -495,7 +541,7 @@ export function LocationDetailView() {
             </div>
           </section>
 
-          {/* Interactive Recharts */}
+          {/* Interactive Recharts (asymmetric 7:5 & 5:7 rows) */}
           <ForecastCharts
             hourly72={forecast.hourly72}
             selectedDay={selectedDay}

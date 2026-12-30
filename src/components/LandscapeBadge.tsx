@@ -25,11 +25,16 @@ export function LandscapeIcon({
 }
 
 export function levelBadgeClass(probability: number): string {
-  if (probability >= 80) return 'bg-emerald-500/20 text-emerald-300 border-emerald-400/35';
-  if (probability >= 65) return 'bg-cyan-500/20 text-cyan-200 border-cyan-400/35';
-  if (probability >= 45) return 'bg-amber-500/15 text-amber-200 border-amber-400/30';
-  if (probability >= 25) return 'bg-slate-500/20 text-slate-300 border-slate-400/25';
-  return 'bg-slate-800/70 text-slate-400 border-slate-700/70';
+  if (probability >= 80) {
+    return 'blob-sage text-[#5c4033]';
+  }
+  if (probability >= 65) {
+    return 'blob-terracotta text-[#5c4033]';
+  }
+  if (probability >= 45) {
+    return 'blob-lake text-[#5c4033]';
+  }
+  return 'bg-[#5c4033]/8 text-[#5c4033]/70';
 }
 
 export function LandscapeMeter({
@@ -49,39 +54,45 @@ export function LandscapeMeter({
 
   return (
     <div
-      className={`rounded-xl border transition-all ${
-        isHigh
-          ? `${meta.bgClass} ${meta.borderClass} ${meta.glowShadow}`
-          : 'bg-slate-900/50 border-slate-800/80'
-      } ${compact ? 'px-2.5 py-2' : 'px-3 py-2.5'}`}
+      className={`rounded-[22px] transition-colors duration-300 ease-out ${
+        isHigh ? meta.bgClass : 'bg-[#faf6f1]/72'
+      } ${compact ? 'px-3 py-2.5' : 'px-4 py-3.5'}`}
     >
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 min-w-0">
-          <span className={meta.textClass}>
+      <div className="flex items-center justify-between gap-1.5">
+        <div className="flex min-w-0 items-center gap-1">
+          <span className={`shrink-0 ${meta.textClass}`}>
             <LandscapeIcon type={type} className={compact ? 'h-3.5 w-3.5' : 'h-4 w-4'} />
           </span>
-          <span className={`font-medium text-slate-200 truncate ${compact ? 'text-xs' : 'text-sm'}`}>
+          <span
+            className={`whitespace-nowrap font-medium text-[#5c4033] ${
+              compact ? 'text-[13px]' : 'text-[15px]'
+            }`}
+          >
             {meta.label}
           </span>
         </div>
         <span
-          className={`tabular-nums font-semibold tracking-tight ${
-            compact ? 'text-sm' : 'text-base'
-          } ${isHigh ? meta.textClass : 'text-slate-200'}`}
+          className={`font-editorial shrink-0 tabular-nums leading-none text-[#5c4033] ${
+            compact ? 'text-[17px] font-medium' : 'text-[24px] font-medium'
+          }`}
         >
           {clamped}%
         </span>
       </div>
-      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800/90">
+      <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#5c4033]/10">
         <div
-          className={`h-full rounded-full bg-gradient-to-r ${meta.barClass} transition-all duration-500`}
-          style={{ width: `${Math.max(3, clamped)}%` }}
+          className={`organic-bar h-full rounded-full bg-gradient-to-r ${meta.barClass}`}
+          style={{ width: `${Math.max(4, clamped)}%` }}
         />
       </div>
       {subtitle && (
-        <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-400">
+        <div className="mt-2 flex items-center justify-between gap-2 text-[13px] text-[#5c4033]/72">
           <span className="truncate">{subtitle}</span>
-          <span className={`shrink-0 rounded border px-1 py-0 text-[10px] ${levelBadgeClass(clamped)}`}>
+          <span
+            className={`blob-badge shrink-0 px-2.5 py-0.5 text-[11px] font-medium ${levelBadgeClass(
+              clamped
+            )}`}
+          >
             {scoreToLevel(clamped)}
           </span>
         </div>
