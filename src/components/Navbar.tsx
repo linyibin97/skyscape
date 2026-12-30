@@ -69,14 +69,9 @@ export function Navbar() {
             <div className="blob-icon flex h-6 w-6 shrink-0 items-center justify-center bg-[#5c4033] text-[#faf6f1] sm:h-7 sm:w-7">
               <Leaf className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
             </div>
-            <div className="flex items-baseline gap-1.5 leading-none">
-              <span className="font-editorial text-[15px] font-medium tracking-[-0.01em] text-[#5c4033] sm:text-[19px]">
-                SkyScape
-              </span>
-              <span className="hidden text-[11px] font-medium tracking-[0.12em] text-[#4a5e38] sm:inline">
-                天景志
-              </span>
-            </div>
+            <span className="font-editorial text-[15px] font-medium leading-none tracking-[-0.01em] text-[#5c4033] sm:text-[19px]">
+              SkyScape
+            </span>
           </Link>
 
           <nav className="flex shrink-0 items-center gap-0.5 rounded-full border border-[#e9e0d4] bg-[#ffffff] p-0.5 sm:gap-1 sm:p-1">
