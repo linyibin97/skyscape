@@ -1,189 +1,272 @@
+/**
+ * Sunrise / Sunset glow scoring algorithm ported directly from:
+ * kirklin/twilit (https://github.com/kirklin/twilit) — MIT License.
+ *
+ * Uses an 8-point cross-section along the sun's azimuth (0..400 km)
+ * with pure multiplicative physics:
+ *   score = canvas * transmission * view * aerosol * rain
+ *
+ * This naturally eliminates additive overcast loopholes:
+ * - 100% local low cloud -> view drops to 0.05 (<= 5%)
+ * - Solid 100% mid-cloud deck along path -> transmission drops to 0 (0%)
+ * - Zero clouds overhead -> canvas = 0 (0%)
+ */
+import { PATH_DISTANCES_KM } from '@/lib/open-meteo/client';
 import { scoreToLevel } from '@/lib/presets';
 import type { LandscapeScore, PredictionFactor } from '@/types/weather';
-import {
-  clamp,
-  round1,
-  shiftIsoMinutes,
-  statusFromRatio,
-  trapezoidRatio,
-} from './helpers';
+import { clamp, round1, shiftIsoMinutes, statusFromRatio } from './helpers';
 
-export interface GlowCloudSample {
-  cloudLow: number;
-  cloudMid: number;
-  cloudHigh: number;
+export interface CloudLayersFraction {
+  /** Cloud cover fractions, 0–1: low < ~3 km, mid 3–8 km, high > 8 km. */
+  low: number;
+  mid: number;
+  high: number;
+}
+
+export interface TwilitGlowInput {
+  /** Cloud layers at each of PATH_DISTANCES_KM (0, 25, 50, 100, 150, 200, 300, 400 km). */
+  section: CloudLayersFraction[];
+  /** Aerosol optical depth at each of PATH_DISTANCES_KM; null where CAMS has no data. */
+  aod: Array<number | null>;
+  /** Precipitation at the observer, mm per hour. */
+  precipitation: number;
+}
+
+export interface TwilitGlowFactors {
+  canvasCover: number;
+  canvas: number;
+  lowBlock: number;
+  midBlock: number;
+  transmission: number;
+  localLow: number;
+  view: number;
+  aod: number | null;
+  aerosol: number;
+  rain: number;
+}
+
+export interface TwilitGlowResult {
+  score: number;
+  factors: TwilitGlowFactors;
+}
+
+// Exact weights from kirklin/twilit src/lib/forecast/glow.ts
+const CANVAS_WEIGHTS: Record<number, number> = { 0: 0.4, 25: 0.25, 50: 0.2, 100: 0.15 };
+const LOW_PATH_WEIGHTS: Record<number, number> = {
+  50: 0.1,
+  100: 0.15,
+  150: 0.2,
+  200: 0.2,
+  300: 0.2,
+  400: 0.15,
+};
+const MID_PATH_WEIGHTS: Record<number, number> = {
+  150: 0.3,
+  200: 0.3,
+  300: 0.25,
+  400: 0.15,
+};
+const VIEW_WEIGHTS: Record<number, number> = { 0: 0.6, 25: 0.4 };
+const AOD_DISTANCES = [0, 50, 100, 150, 200, 300] as const;
+
+export const TWILIT_GLOW_LEVELS = [
+  { level: '不烧', min: 0 },
+  { level: '微烧', min: 0.08 },
+  { level: '小烧', min: 0.2 },
+  { level: '中烧', min: 0.35 },
+  { level: '大烧', min: 0.55 },
+  { level: '超级大烧', min: 0.75 },
+] as const;
+
+export function getTwilitGlowLabel(score: number): string {
+  let label: string = TWILIT_GLOW_LEVELS[0].level;
+  for (const entry of TWILIT_GLOW_LEVELS) {
+    if (score >= entry.min) label = entry.level;
+  }
+  return label;
+}
+
+function indexOfDistance(distance: number): number {
+  const index = PATH_DISTANCES_KM.indexOf(distance as (typeof PATH_DISTANCES_KM)[number]);
+  if (index === -1) {
+    throw new Error(`${distance} km is not a sampled path distance`);
+  }
+  return index;
+}
+
+function weighted(
+  section: CloudLayersFraction[],
+  weights: Record<number, number>,
+  pick: (layers: CloudLayersFraction) => number
+): number {
+  return Object.entries(weights).reduce(
+    (sum, [distance, weight]) => sum + weight * pick(section[indexOfDistance(Number(distance))]),
+    0
+  );
+}
+
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+const upperCover = (layers: CloudLayersFraction) => 1 - (1 - layers.mid) * (1 - layers.high);
+
+export function localLowCover(section: CloudLayersFraction[]): number {
+  return weighted(section, VIEW_WEIGHTS, (layers) => layers.low);
+}
+
+/**
+ * Pure twilit scoring function (returns 0..1 score and physical multiplicative factors).
+ */
+export function scoreGlow(input: TwilitGlowInput): TwilitGlowResult {
+  if (
+    input.section.length !== PATH_DISTANCES_KM.length ||
+    input.aod.length !== PATH_DISTANCES_KM.length
+  ) {
+    throw new Error('Glow input must cover every sampled path distance');
+  }
+
+  const canvasCover = weighted(input.section, CANVAS_WEIGHTS, upperCover);
+  // Saturating response: a quarter of the sky in mid/high cloud already makes a good canvas;
+  // an unbroken sheet loses texture.
+  const canvas =
+    Math.min(1, (1 - Math.exp(-canvasCover / 0.25)) / (1 - Math.exp(-4))) *
+    (1 - 0.25 * smoothstep(0.85, 1, canvasCover));
+
+  const lowBlock = weighted(input.section, LOW_PATH_WEIGHTS, (layers) => layers.low);
+  const midBlock = weighted(input.section, MID_PATH_WEIGHTS, (layers) => layers.mid);
+  const transmission = (1 - lowBlock) ** 1.5 * (1 - midBlock) ** 1.2;
+
+  const localLow = localLowCover(input.section);
+  const view = 1 - 0.95 * localLow ** 1.3;
+
+  const aods = AOD_DISTANCES.map((d) => input.aod[indexOfDistance(d)]).filter(
+    (v): v is number => v !== null && Number.isFinite(v)
+  );
+  const aod = aods.length > 0 ? aods.reduce((s, v) => s + v, 0) / aods.length : null;
+  const aerosol = aod === null ? 1 : Math.exp(-1.1 * Math.max(0, aod - 0.12));
+
+  const rain = Math.exp(-0.8 * Math.max(0, input.precipitation));
+
+  return {
+    score: clamp(canvas * transmission * view * aerosol * rain, 0, 1),
+    factors: { canvasCover, canvas, lowBlock, midBlock, transmission, localLow, view, aod, aerosol, rain },
+  };
 }
 
 export interface GlowEvaluationInput {
   type: 'sunrise' | 'sunset';
-  eventIso: string; // e.g., "2026-12-29T06:58"
+  eventIso: string; // e.g., "2026-12-30T17:16"
   azimuthDeg: number;
-  local: GlowCloudSample;
-  horizon120: GlowCloudSample | null;
-  horizon240: GlowCloudSample | null;
-  aod: number | null;
-  visibilityM: number;
-  relativeHumidity: number;
+  section: CloudLayersFraction[];
+  aod: Array<number | null>;
   precipitationMm: number;
-  prev3hPrecipMm: number;
+  hasRemotePath: boolean;
 }
 
 export function evaluateGlow(input: GlowEvaluationInput): LandscapeScore {
   const label = input.type === 'sunrise' ? '朝霞' : '晚霞';
-  const { local, horizon120, horizon240 } = input;
+  const result = scoreGlow({
+    section: input.section,
+    aod: input.aod,
+    precipitation: input.precipitationMm,
+  });
 
-  // 1. Local cloud canvas (35 pts)
-  // High & mid clouds reflect red/orange rays best; thick local low clouds obscure the view.
-  const effectiveCanvas = clamp(local.cloudHigh * 0.78 + local.cloudMid * 0.92, 0, 100);
-  const canvasBase = trapezoidRatio(effectiveCanvas, 5, 30, 75, 100);
-  const lowPenalty = clamp((local.cloudLow - 42) / 55, 0, 0.78);
-  const canvasRatio = clamp(canvasBase * (1 - lowPenalty), 0, 1);
-  const canvasScore = round1(canvasRatio * 35);
+  const { factors: f } = result;
+  const finalProb = Math.round(result.score * 100);
+  const twilitTag = getTwilitGlowLabel(result.score);
+
+  const canvasPct = Math.round(f.canvasCover * 100);
+  const lowPathPct = Math.round(f.lowBlock * 100);
+  const midPathPct = Math.round(f.midBlock * 100);
+  const localLowPct = Math.round(f.localLow * 100);
 
   let canvasNote = '';
-  if (local.cloudLow >= 65) {
-    canvasNote = `本地低云偏厚 (${Math.round(local.cloudLow)}%)，可能遮挡中高云层受光`;
-  } else if (effectiveCanvas < 15) {
-    canvasNote = '天空过于晴朗万里无云，缺乏反射霞光的云层画布';
-  } else if (effectiveCanvas >= 30 && effectiveCanvas <= 75) {
-    canvasNote = '中高云分布恰到好处，是最易染红的黄金火烧云画布';
-  } else if (effectiveCanvas > 75) {
-    canvasNote = '中高云偏满，需光路极佳才能透出层次感';
+  if (f.canvasCover < 0.08) {
+    canvasNote = '0–100km 内中高云稀少，缺乏反射霞光的云层画布';
+  } else if (f.canvasCover >= 0.85) {
+    canvasNote = '中高云近乎铺满天空，云层缺乏层次且易显得阴沉';
   } else {
-    canvasNote = '存在薄云画布，可能出现局部柔和彩云';
+    canvasNote = `0–100km 内中高云画布覆盖约 ${canvasPct}%，适合承接低角度斜射红光`;
   }
 
-  // 2. Upstream solar light-path transparency (35 pts + occlusion multiplier)
-  let pathRatio = 0.65;
-  let horizonBlock = local.cloudLow * 0.6 + local.cloudMid * 0.25;
-  let pathValueText = '光路采样不可用（参考本地）';
-  let pathNote = '未获取到远端光路数据，基于本地低中云估算';
-  let occlusionMultiplier = 1;
-
-  if (horizon120 || horizon240) {
-    const block120 = horizon120
-      ? clamp(horizon120.cloudLow * 0.78 + horizon120.cloudMid * 0.28, 0, 100)
-      : null;
-    const block240 = horizon240
-      ? clamp(horizon240.cloudLow * 0.78 + horizon240.cloudMid * 0.28, 0, 100)
-      : null;
-
-    if (block120 !== null && block240 !== null) {
-      horizonBlock = 0.55 * block120 + 0.45 * block240;
-      pathValueText = `120km ${Math.round(block120)}% · 240km ${Math.round(block240)}%`;
-    } else {
-      horizonBlock = (block120 ?? block240) as number;
-      pathValueText = `远端遮挡 ${Math.round(horizonBlock)}%`;
-    }
-
-    pathRatio = clamp(1 - Math.max(0, horizonBlock - 15) / 70, 0, 1);
-
-    if (horizonBlock <= 25) {
-      pathNote = '太阳方向地平线通透，低角度红光可直抵本地云底';
-    } else if (horizonBlock <= 55) {
-      pathNote = '远方光路有零散云团，可能形成丁达尔光柱与间歇红霞';
-    } else if (horizonBlock <= 75) {
-      pathNote = '远方光路低中云偏多，阳光可能被削弱';
-      occlusionMultiplier = 0.78;
-    } else {
-      pathNote = '太阳方位 120–240km 存在厚云墙，低角度阳光大概率被遮挡';
-      occlusionMultiplier = clamp(1 - (horizonBlock - 60) / 52, 0.28, 0.65);
-    }
+  let pathNote = '';
+  if (!input.hasRemotePath) {
+    pathNote = '远端光路暂不可用，当前基于本地云量近似估算';
+  } else if (f.transmission >= 0.65) {
+    pathNote = '太阳方向 50–400km 光路通透，低角度阳光可顺利照亮本地云底';
+  } else if (f.transmission >= 0.35) {
+    pathNote = '远端光路存在部分低/中云团遮挡，可能出现局部透光或间歇霞光';
+  } else if (midPathPct >= 65) {
+    pathNote = `远端 150–400km 中云厚达 ${midPathPct}%，阴云边缘大概率阻断斜射光`;
   } else {
-    pathRatio = clamp(1 - Math.max(0, horizonBlock - 20) / 75, 0.2, 1);
-  }
-  const pathScore = round1(pathRatio * 35);
-
-  // 3. Atmospheric clarity & aerosol optical depth (15 pts)
-  const visKm = input.visibilityM / 1000;
-  const visRatio = trapezoidRatio(visKm, 1, 14, 60, 100);
-  const rhRatio = clamp(1 - Math.max(0, input.relativeHumidity - 68) / 36, 0.15, 1);
-
-  let clarityRatio = 0.65 * visRatio + 0.35 * rhRatio;
-  let clarityValueText = `能见度 ${visKm.toFixed(1)}km · 湿度 ${Math.round(input.relativeHumidity)}%`;
-  let clarityNote = '空气越通透，霞光色泽越纯净饱满';
-
-  if (input.aod !== null && Number.isFinite(input.aod)) {
-    // Sweet spot AOD 0.05-0.30 gives crisp golden-crimson scatter; >0.8 is hazy dull gray
-    const aodRatio = trapezoidRatio(input.aod, -0.01, 0.04, 0.32, 0.95);
-    clarityRatio = 0.55 * aodRatio + 0.30 * visRatio + 0.15 * rhRatio;
-    clarityValueText = `AOD ${input.aod.toFixed(2)} · 能见度 ${visKm.toFixed(0)}km`;
-    if (input.aod <= 0.32) {
-      clarityNote = '气溶胶浓度理想，利好纯净高饱和火烧云散射';
-    } else if (input.aod <= 0.55) {
-      clarityNote = '存在轻度霾或水汽散射，色彩偏暖橙/粉紫';
-    } else {
-      clarityNote = '气溶胶偏高，空气较浑浊，霞光通透度下降';
-    }
-  }
-  const clarityScore = round1(clamp(clarityRatio, 0, 1) * 15);
-
-  // 4. Precipitation suppression & post-rain clearing bonus (15 pts + up to +8 bonus)
-  let precipRatio = 1;
-  let rainMultiplier = 1;
-  let postRainBonus = 0;
-  let precipValueText = `窗口降水 ${input.precipitationMm.toFixed(1)}mm`;
-  let precipNote = '无降水干扰，利于云底受光';
-
-  if (input.precipitationMm >= 1.5) {
-    precipRatio = 0.05;
-    rainMultiplier = 0.38;
-    precipNote = '窗口期降水明显，云层厚重难现霞光';
-  } else if (input.precipitationMm >= 0.3) {
-    precipRatio = 0.45;
-    rainMultiplier = 0.72;
-    precipNote = '有零星阵雨，仅在局部缝隙可能短时透光';
-  } else if (input.prev3hPrecipMm >= 0.5 && horizonBlock < 55) {
-    postRainBonus = 8;
-    precipValueText = `前3h降水 ${input.prev3hPrecipMm.toFixed(1)}mm → 转晴`;
-    precipNote = '命中「雨后放晴」加成！空气被雨水洗净，火烧云爆发力强';
+    pathNote = `太阳方位 50–400km 低云遮挡约 ${lowPathPct}%，地平线阳光受阻`;
   }
 
-  const precipScore = round1(precipRatio * 15);
+  let viewNote = '';
+  if (localLowPct >= 70) {
+    viewNote = `观景点及 25km 内低云覆盖 ${localLowPct}%（阴天遮顶），大幅压制观赏视野`;
+  } else if (localLowPct >= 35) {
+    viewNote = `近处存在一定低云 (${localLowPct}%)，可能部分遮蔽天际线`;
+  } else {
+    viewNote = '观景点附近低云稀少，仰视视野开阔';
+  }
 
-  const rawTotal = canvasScore + pathScore + clarityScore + precipScore + postRainBonus;
-  const finalProb = Math.round(clamp(rawTotal * occlusionMultiplier * rainMultiplier, 0, 100));
-  const level = scoreToLevel(finalProb);
+  const aodText =
+    f.aod === null ? '无 CAMS 数据（中性 1.00）' : `AOD ${f.aod.toFixed(2)}（coeff ${f.aerosol.toFixed(2)}）`;
+  const aodNote =
+    f.aod === null
+      ? '超出 CAMS 气溶胶预报时效，暂不扣减通透度分'
+      : f.aod <= 0.2
+        ? '空气洁净清透，霞光色泽纯净明亮'
+        : f.aod <= 0.4
+          ? '轻度气溶胶散射，利于暖金与柔粉层次'
+          : '气溶胶偏高，空气较浑浊，霞光鲜艳度下降';
 
   const factors: PredictionFactor[] = [
     {
       id: 'canvas',
-      label: '本地云层画布',
-      score: canvasScore,
-      maxScore: 35,
-      valueText: `高 ${Math.round(local.cloudHigh)}% · 中 ${Math.round(local.cloudMid)}% · 低 ${Math.round(local.cloudLow)}%`,
-      status: statusFromRatio(canvasRatio),
+      label: '中高云画布 (0–100km)',
+      score: round1(f.canvas * 100),
+      maxScore: 100,
+      valueText: `画布 ${canvasPct}% · 系数 ×${f.canvas.toFixed(2)}`,
+      status: statusFromRatio(f.canvas),
       explanation: canvasNote,
     },
     {
-      id: 'light-path',
-      label: '太阳光路通透度',
-      score: pathScore,
-      maxScore: 35,
-      valueText: pathValueText,
-      status: statusFromRatio(pathRatio),
+      id: 'transmission',
+      label: '光路透光率 (50–400km)',
+      score: round1(f.transmission * 100),
+      maxScore: 100,
+      valueText: `低云阻 ${lowPathPct}% · 中云阻 ${midPathPct}% · ×${f.transmission.toFixed(2)}`,
+      status: statusFromRatio(f.transmission),
       explanation: pathNote,
     },
     {
-      id: 'clarity',
-      label: '大气通透度与 AOD',
-      score: clarityScore,
-      maxScore: 15,
-      valueText: clarityValueText,
-      status: statusFromRatio(clarityRatio),
-      explanation: clarityNote,
+      id: 'view',
+      label: '本地低云视野 (0–25km)',
+      score: round1(f.view * 100),
+      maxScore: 100,
+      valueText: `低云 ${localLowPct}% · 系数 ×${f.view.toFixed(2)}`,
+      status: statusFromRatio(f.view),
+      explanation: viewNote,
     },
     {
-      id: 'precip',
-      label: postRainBonus > 0 ? '雨后放晴红利' : '降水干扰控制',
-      score: Math.min(15, round1(precipScore + postRainBonus)),
-      maxScore: 15,
-      valueText: precipValueText,
-      status: postRainBonus > 0 ? 'good' : statusFromRatio(precipRatio),
-      explanation: precipNote,
+      id: 'aerosol',
+      label: 'CAMS 气溶胶与降水',
+      score: round1(f.aerosol * f.rain * 100),
+      maxScore: 100,
+      valueText: `${aodText} · 降水 ${input.precipitationMm.toFixed(1)}mm/h`,
+      status: statusFromRatio(f.aerosol * f.rain),
+      explanation:
+        input.precipitationMm >= 0.4
+          ? `存在降水干扰 (×${f.rain.toFixed(2)})，显著降低霞光概率；${aodNote}`
+          : aodNote,
     },
   ];
 
+  // twilit peaks around 10 minutes before sunrise / after sunset
   const start =
     input.type === 'sunrise'
       ? shiftIsoMinutes(input.eventIso, -25)
@@ -195,27 +278,27 @@ export function evaluateGlow(input: GlowEvaluationInput): LandscapeScore {
   const peakTime =
     input.type === 'sunrise'
       ? shiftIsoMinutes(input.eventIso, -10)
-      : shiftIsoMinutes(input.eventIso, 12);
+      : shiftIsoMinutes(input.eventIso, 10);
 
   let summary = '';
-  if (finalProb >= 80) {
-    summary = `极高概率出现绚丽${label}，强烈建议提前守候`;
-  } else if (finalProb >= 65) {
-    summary = `条件优良，较大概率迎来成片${label}`;
-  } else if (finalProb >= 45) {
-    summary = `有一定${label}机会，可留意局部彩云变化`;
-  } else if (horizonBlock > 75) {
-    summary = `远端太阳方向云墙偏厚，${label}光路受阻`;
-  } else if (effectiveCanvas < 15) {
-    summary = `云量稀少偏晴朗，预计仅呈现干净金黄渐变`;
+  if (localLowPct >= 75) {
+    summary = `twilit 评级「${twilitTag}」：本地厚低云遮顶 (${localLowPct}%)，难现${label}`;
+  } else if (f.transmission < 0.25) {
+    summary = `twilit 评级「${twilitTag}」：太阳方向 50–400km 云墙阻断斜射光`;
+  } else if (f.canvasCover < 0.08) {
+    summary = `twilit 评级「${twilitTag}」：天气过于晴朗少云，缺乏火烧云画布`;
+  } else if (result.score >= 0.55) {
+    summary = `twilit 评级「${twilitTag}」：画布与光路俱佳，非常值得守候${label}`;
+  } else if (result.score >= 0.2) {
+    summary = `twilit 评级「${twilitTag}」：有望出现局部彩云或柔和${label}`;
   } else {
-    summary = `${label}条件偏弱，建议结合 Windy 云图临场确认`;
+    summary = `twilit 评级「${twilitTag}」：${label}条件偏弱，建议结合 Windy 云图确认`;
   }
 
   return {
     type: input.type,
     probability: finalProb,
-    level,
+    level: scoreToLevel(finalProb),
     bestWindow: { start, end, peakTime },
     summary,
     azimuthDeg: Math.round(input.azimuthDeg),

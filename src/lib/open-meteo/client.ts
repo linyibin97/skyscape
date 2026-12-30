@@ -7,6 +7,13 @@ import type {
 
 export const PRESSURE_LEVELS: PressureLevelHpa[] = [925, 850, 700, 600, 500];
 
+/**
+ * Sampled distances along the sun's azimuth (km), following kirklin/twilit (MIT).
+ * Index 0 is always the observer location itself.
+ */
+export const PATH_DISTANCES_KM = [0, 25, 50, 100, 150, 200, 300, 400] as const;
+export const AOD_PATH_DISTANCES_KM = [0, 50, 100, 150, 200, 300] as const;
+
 const SURFACE_HOURLY_VARS = [
   'temperature_2m',
   'relative_humidity_2m',
@@ -83,24 +90,25 @@ export interface OpenMeteoHorizonPointRaw {
 export interface OpenMeteoAirQualityRaw {
   hourly: {
     time: string[];
-    pm2_5: Array<number | null>;
-    dust: Array<number | null>;
+    pm2_5?: Array<number | null>;
+    dust?: Array<number | null>;
     aerosol_optical_depth: Array<number | null>;
   };
 }
 
+export interface SolarPathBundle {
+  /** Points corresponding to PATH_DISTANCES_KM.slice(1) (25..400 km). */
+  cloudPoints: Array<OpenMeteoHorizonPointRaw | null>;
+  /** Map from distance km (e.g., 50, 100, 150, 200, 300) to AQ series. */
+  aodByDistanceKm: Record<number, OpenMeteoAirQualityRaw | null>;
+  azimuthDeg: number;
+}
+
 export interface OpenMeteoBundle {
   forecast: OpenMeteoForecastRaw;
-  sunriseHorizon: {
-    near120: OpenMeteoHorizonPointRaw | null;
-    far240: OpenMeteoHorizonPointRaw | null;
-    azimuthDeg: number;
-  };
-  sunsetHorizon: {
-    near120: OpenMeteoHorizonPointRaw | null;
-    far240: OpenMeteoHorizonPointRaw | null;
-    azimuthDeg: number;
-  };
+  sunriseHorizon: SolarPathBundle;
+  sunsetHorizon: SolarPathBundle;
+  /** Local air quality series at distance 0 km. */
   airQuality: OpenMeteoAirQualityRaw | null;
   terrain: {
     demElevationM: number;
@@ -143,7 +151,7 @@ function getCache<T>(map: Map<string, CacheEntry<T>>, key: string): T | null {
   return hit.value;
 }
 
-async function fetchJsonWithTimeout<T>(url: string, init?: RequestInit, timeoutMs = 12000): Promise<T> {
+async function fetchJsonWithTimeout<T>(url: string, init?: RequestInit, timeoutMs = 14000): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -185,15 +193,21 @@ export async function fetchOpenMeteoBundle(
   const cached = getCache(bundleCache, cacheKey);
   if (cached) return cached;
 
-  // Approximate reference azimuths using tomorrow's solar day (shifted slightly for local longitude)
   const approxOffsetMin = Math.round(lon / 15) * 60;
   const refDate = new Date(Date.now() + 12 * 3600 * 1000);
   const solarRef = getSolarDayInfo(refDate, lat, lon, approxOffsetMin);
 
-  const sr120 = destinationPoint(lat, lon, solarRef.sunriseAzimuthDeg, 120);
-  const sr240 = destinationPoint(lat, lon, solarRef.sunriseAzimuthDeg, 240);
-  const ss120 = destinationPoint(lat, lon, solarRef.sunsetAzimuthDeg, 120);
-  const ss240 = destinationPoint(lat, lon, solarRef.sunsetAzimuthDeg, 240);
+  // Build 7 non-origin ray points each for sunrise and sunset (25..400 km, following kirklin/twilit)
+  const pathDistances = PATH_DISTANCES_KM.slice(1);
+  const srPoints = pathDistances.map((d) => destinationPoint(lat, lon, solarRef.sunriseAzimuthDeg, d));
+  const ssPoints = pathDistances.map((d) => destinationPoint(lat, lon, solarRef.sunsetAzimuthDeg, d));
+  const allHorizonPoints = [...srPoints, ...ssPoints]; // 14 points in 1 batched request
+
+  // Build AQ batch: index 0 = origin, followed by AOD_PATH_DISTANCES_KM.slice(1) (50..300 km) for sr & ss
+  const aodFarDistances = AOD_PATH_DISTANCES_KM.slice(1);
+  const srAodPoints = aodFarDistances.map((d) => destinationPoint(lat, lon, solarRef.sunriseAzimuthDeg, d));
+  const ssAodPoints = aodFarDistances.map((d) => destinationPoint(lat, lon, solarRef.sunsetAzimuthDeg, d));
+  const allAqPoints = [{ lat, lon }, ...srAodPoints, ...ssAodPoints]; // 11 points in 1 batched request
 
   const surrounding = getSurroundingPoints(lat, lon, 8);
   const elevCoords = [{ lat, lon }, ...surrounding];
@@ -212,8 +226,8 @@ export async function fetchOpenMeteoBundle(
   }
 
   const horizonParams = new URLSearchParams({
-    latitude: [sr120, sr240, ss120, ss240].map((p) => p.lat.toFixed(3)).join(','),
-    longitude: [sr120, sr240, ss120, ss240].map((p) => p.lon.toFixed(3)).join(','),
+    latitude: allHorizonPoints.map((p) => p.lat.toFixed(2)).join(','),
+    longitude: allHorizonPoints.map((p) => p.lon.toFixed(2)).join(','),
     hourly: HORIZON_HOURLY_VARS,
     timezone: 'auto',
     forecast_days: '7',
@@ -221,11 +235,12 @@ export async function fetchOpenMeteoBundle(
   });
 
   const aqParams = new URLSearchParams({
-    latitude: lat.toFixed(4),
-    longitude: lon.toFixed(4),
-    hourly: 'pm2_5,dust,aerosol_optical_depth',
+    latitude: allAqPoints.map((p) => p.lat.toFixed(2)).join(','),
+    longitude: allAqPoints.map((p) => p.lon.toFixed(2)).join(','),
+    hourly: 'aerosol_optical_depth',
+    domains: 'cams_global',
     timezone: 'auto',
-    forecast_days: '5',
+    forecast_days: '7',
   });
 
   const elevParams = new URLSearchParams({
@@ -240,7 +255,7 @@ export async function fetchOpenMeteoBundle(
     fetchJsonWithTimeout<OpenMeteoHorizonPointRaw | OpenMeteoHorizonPointRaw[]>(
       `https://api.open-meteo.com/v1/forecast?${horizonParams.toString()}`
     ),
-    fetchJsonWithTimeout<OpenMeteoAirQualityRaw>(
+    fetchJsonWithTimeout<OpenMeteoAirQualityRaw | OpenMeteoAirQualityRaw[]>(
       `https://air-quality-api.open-meteo.com/v1/air-quality?${aqParams.toString()}`
     ),
     fetchJsonWithTimeout<{ elevation: number[] }>(
@@ -255,32 +270,39 @@ export async function fetchOpenMeteoBundle(
   }
 
   const forecast = forecastRes.value;
-  const dataNotes: string[] = [];
+  const dataNotes: string[] = [
+    '朝晚霞采用 kirklin/twilit (MIT) 8 点太阳光路模型 (0–400km)',
+    '云海采用 TIMtechnology/yunhai (MIT) 垂直场/逆温/形态分类规则',
+  ];
 
   if (model === 'ecmwf_ifs025') {
-    dataNotes.push('ECMWF IFS 0.25° 缺少地表能见度/0°C层字段，已启用气压层与温露差物理推算');
+    dataNotes.push('ECMWF IFS 0.25° 缺少地表能见度/0°C层字段，已启用物理推算');
   }
 
-  let srNear: OpenMeteoHorizonPointRaw | null = null;
-  let srFar: OpenMeteoHorizonPointRaw | null = null;
-  let ssNear: OpenMeteoHorizonPointRaw | null = null;
-  let ssFar: OpenMeteoHorizonPointRaw | null = null;
+  let srCloudPoints: Array<OpenMeteoHorizonPointRaw | null> = Array(pathDistances.length).fill(null);
+  let ssCloudPoints: Array<OpenMeteoHorizonPointRaw | null> = Array(pathDistances.length).fill(null);
 
   if (horizonRes.status === 'fulfilled') {
-    const arr = Array.isArray(horizonRes.value)
-      ? horizonRes.value
-      : [horizonRes.value];
-    srNear = arr[0] ?? null;
-    srFar = arr[1] ?? null;
-    ssNear = arr[2] ?? null;
-    ssFar = arr[3] ?? null;
+    const arr = Array.isArray(horizonRes.value) ? horizonRes.value : [horizonRes.value];
+    srCloudPoints = pathDistances.map((_, i) => arr[i] ?? null);
+    ssCloudPoints = pathDistances.map((_, i) => arr[pathDistances.length + i] ?? null);
   } else {
-    dataNotes.push('远端 120/240km 光路采样暂不可用，朝晚霞已回退至本地云层评估');
+    dataNotes.push('远端 25–400km 光路采样暂不可用，朝晚霞已回退至本地云层估算');
   }
 
-  const airQuality = aqRes.status === 'fulfilled' ? aqRes.value : null;
-  if (!airQuality) {
-    dataNotes.push('空气质量 AOD 接口暂不可用，通透度将基于能见度与相对湿度估算');
+  let localAq: OpenMeteoAirQualityRaw | null = null;
+  const srAodByDist: Record<number, OpenMeteoAirQualityRaw | null> = {};
+  const ssAodByDist: Record<number, OpenMeteoAirQualityRaw | null> = {};
+
+  if (aqRes.status === 'fulfilled') {
+    const arr = Array.isArray(aqRes.value) ? aqRes.value : [aqRes.value];
+    localAq = arr[0] ?? null;
+    aodFarDistances.forEach((dist, i) => {
+      srAodByDist[dist] = arr[1 + i] ?? null;
+      ssAodByDist[dist] = arr[1 + aodFarDistances.length + i] ?? null;
+    });
+  } else {
+    dataNotes.push('CAMS 气溶胶 AOD 接口暂不可用，按中性通透度处理');
   }
 
   let demElevationM = Math.round(forecast.elevation ?? 0);
@@ -308,16 +330,16 @@ export async function fetchOpenMeteoBundle(
   const bundle: OpenMeteoBundle = {
     forecast,
     sunriseHorizon: {
-      near120: srNear,
-      far240: srFar,
+      cloudPoints: srCloudPoints,
+      aodByDistanceKm: srAodByDist,
       azimuthDeg: solarRef.sunriseAzimuthDeg,
     },
     sunsetHorizon: {
-      near120: ssNear,
-      far240: ssFar,
+      cloudPoints: ssCloudPoints,
+      aodByDistanceKm: ssAodByDist,
       azimuthDeg: solarRef.sunsetAzimuthDeg,
     },
-    airQuality,
+    airQuality: localAq,
     terrain: {
       demElevationM,
       valleyElevationM,

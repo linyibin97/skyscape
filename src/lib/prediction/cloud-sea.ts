@@ -1,3 +1,16 @@
+/**
+ * Sea of Clouds (云海) scoring engine adapted from:
+ * TIMtechnology/yunhai (https://github.com/TIMtechnology/yunhai) — MIT License.
+ *
+ * Key meteorological rules preserved from yunhai `cloudsea_scorer.py`:
+ * - Ground fog proxy exclusion (`isGroundFogProxy`: low cloud < 5%, vis <= 500m, RH >= 82%)
+ * - Archetype classification (`type_a`, `type_b`, `type_c`, `fog_exclude`, `neutral`)
+ * - Visibility proxy low-cloud compensation at elevation >= 500m
+ * - 850 hPa moisture (`rangeScore 80..95`), 700 hPa upper-air dry cap, 925->850 hPa inversion (`bellScore 4.0, 4.5`)
+ * - 48h recent rain + current wind (`bellScore 2.5 m/s, 4.0`)
+ * - Cloud presence gate (`0.22 + 0.78 * presence`) and plausibility caps
+ * - Terrain prominence adaptation (suppresses flat plains)
+ */
 import { scoreToLevel } from '@/lib/presets';
 import type {
   LandscapeScore,
@@ -5,13 +18,14 @@ import type {
   PressureLevelPoint,
 } from '@/types/weather';
 import {
+  bellScore,
   clamp,
+  estimateCloudBaseM,
   formatHHMM,
-  interpolateProfileAtAltitude,
   parseLocalMinutes,
+  rangeScore,
   round1,
   statusFromRatio,
-  trapezoidRatio,
 } from './helpers';
 
 export interface CloudSeaTerrain {
@@ -22,11 +36,15 @@ export interface CloudSeaTerrain {
 
 export interface CloudSeaHourInput {
   time: string;
+  month: number;
   temperatureC: number;
   dewPointC: number;
   relativeHumidity: number;
   cloudLow: number;
+  cloudMid: number;
+  visibilityM: number;
   precipitationMm: number;
+  precipRecent48hMm: number;
   windSpeedKmh: number;
   pressureProfile: PressureLevelPoint[];
 }
@@ -34,8 +52,205 @@ export interface CloudSeaHourInput {
 export interface CloudSeaHourlyResult {
   time: string;
   probability: number;
+  archetype: CloudSeaArchetype;
   factors: PredictionFactor[];
   summary: string;
+}
+
+export type CloudSeaArchetype = 'type_a' | 'type_b' | 'type_c' | 'fog_exclude' | 'neutral';
+
+const GROUND_FOG_VIS_MAX_M = 500;
+const GROUND_FOG_CLOUD_LOW_MAX = 5;
+const GROUND_FOG_RH_MIN = 82;
+const TYPE_A_SEASON_MONTHS = new Set([4, 5, 6, 9, 10, 11]);
+
+export function isGroundFogProxy(params: {
+  cloudLow: number;
+  visibilityM: number;
+  rh: number;
+}): boolean {
+  if (params.visibilityM > GROUND_FOG_VIS_MAX_M) return false;
+  if (params.cloudLow >= GROUND_FOG_CLOUD_LOW_MAX) return false;
+  return params.rh >= GROUND_FOG_RH_MIN;
+}
+
+function getLevel(profile: PressureLevelPoint[], hpa: number): PressureLevelPoint | null {
+  return profile.find((p) => p.pressureHpa === hpa) ?? null;
+}
+
+function strongNegativeInversion(
+  t850: number | null,
+  t925: number | null,
+  threshold = -2.5
+): boolean {
+  if (t850 === null || t925 === null) return false;
+  return t850 - t925 <= threshold;
+}
+
+function classifyArchetype(params: {
+  cloudLow: number;
+  cloudMid: number;
+  visibilityM: number;
+  rh: number;
+  rh850: number | null;
+  t850: number | null;
+  t925: number | null;
+  precipRecent48hMm: number;
+  viewingMode: 'peak_overlook' | 'valley_fill';
+  viewerAboveCloud: boolean;
+  month: number;
+}): { archetype: CloudSeaArchetype; note: string } {
+  const {
+    cloudLow,
+    cloudMid,
+    visibilityM,
+    rh,
+    rh850,
+    t850,
+    t925,
+    precipRecent48hMm,
+    viewingMode,
+    viewerAboveCloud,
+    month,
+  } = params;
+
+  if (
+    viewingMode === 'peak_overlook' &&
+    rh850 !== null &&
+    rh850 >= 72 &&
+    cloudLow >= 35 &&
+    viewerAboveCloud &&
+    !strongNegativeInversion(t850, t925)
+  ) {
+    return { archetype: 'type_c', note: '峰顶逆温层·谷地云海（Type C）' };
+  }
+
+  if (cloudMid >= 40 && rh >= 90 && visibilityM <= 500) {
+    return { archetype: 'fog_exclude', note: '中层云偏厚+近饱和，判为雨雾/层云' };
+  }
+
+  if (isGroundFogProxy({ cloudLow, visibilityM, rh })) {
+    return { archetype: 'fog_exclude', note: 'NWP 低云≈0 + 低能见度，判为贴地雾/霾' };
+  }
+
+  if (rh >= 93 && visibilityM <= 500 && cloudMid <= 10 && cloudLow <= 15) {
+    return { archetype: 'fog_exclude', note: '近地面饱和浓雾，非俯瞰云海' };
+  }
+
+  if (cloudLow >= 40 && rh >= 90) {
+    const peakInversion =
+      viewingMode === 'peak_overlook' &&
+      rh850 !== null &&
+      rh850 >= 68 &&
+      (viewerAboveCloud || cloudLow >= 70);
+    if (!peakInversion) {
+      if (viewingMode === 'valley_fill' && visibilityM <= 800 && rh >= 95 && cloudMid <= 35) {
+        return { archetype: 'type_b', note: '极湿谷地饱和云（Type B）' };
+      }
+      return { archetype: 'fog_exclude', note: '低云偏高+观景台近饱和，谨防身在云中' };
+    }
+  }
+
+  const typeAMoisture =
+    precipRecent48hMm >= 0.5 ||
+    cloudLow >= 5 ||
+    cloudMid >= 5 ||
+    (TYPE_A_SEASON_MONTHS.has(month) && visibilityM >= 5000 && rh850 !== null && rh850 <= 55
+      ? rh >= 50
+      : rh >= 68);
+
+  if (
+    cloudMid <= 10 &&
+    cloudLow <= 10 &&
+    visibilityM >= 5000 &&
+    rh850 !== null &&
+    rh850 >= 42 &&
+    rh850 <= 55 &&
+    precipRecent48hMm <= 10 &&
+    typeAMoisture &&
+    !strongNegativeInversion(t850, t925)
+  ) {
+    return { archetype: 'type_a', note: '高能见度山谷云海型（Type A）' };
+  }
+
+  if (
+    cloudMid <= 15 &&
+    visibilityM <= 500 &&
+    rh >= 60 &&
+    rh <= 90 &&
+    rh850 !== null &&
+    rh850 <= 45
+  ) {
+    return { archetype: 'type_b', note: '低能见度层云型（Type B）' };
+  }
+
+  if (
+    cloudMid <= 15 &&
+    cloudLow <= 15 &&
+    visibilityM <= 500 &&
+    rh >= 78 &&
+    rh <= 88 &&
+    rh850 !== null &&
+    rh850 <= 75
+  ) {
+    return { archetype: 'type_b', note: '高湿谷地雾型（Type B）' };
+  }
+
+  return { archetype: 'neutral', note: '' };
+}
+
+function inferEffectiveLowCloud(params: {
+  cloudLow: number;
+  visibilityM: number;
+  elevationM: number;
+  rh: number;
+  archetype: CloudSeaArchetype;
+}): { effectiveLow: number; note: string } {
+  const { cloudLow, visibilityM, elevationM, rh, archetype } = params;
+  if (archetype === 'type_a') {
+    return { effectiveLow: Math.max(cloudLow, 30), note: '高能见度山谷型补偿局域层云' };
+  }
+  if (archetype === 'fog_exclude') {
+    return { effectiveLow: cloudLow, note: '' };
+  }
+  if (elevationM < 500 || cloudLow >= 20) {
+    return { effectiveLow: cloudLow, note: '' };
+  }
+  if (visibilityM <= 300) {
+    return { effectiveLow: Math.max(cloudLow, 45), note: `能见度 ${Math.round(visibilityM)}m 推断层云` };
+  }
+  if (visibilityM <= 800) {
+    return { effectiveLow: Math.max(cloudLow, 30), note: `能见度 ${Math.round(visibilityM)}m 推断云雾层` };
+  }
+  if (visibilityM <= 1500 && rh >= 85) {
+    return { effectiveLow: Math.max(cloudLow, 20), note: `高湿低能见度补偿层云` };
+  }
+  return { effectiveLow: cloudLow, note: '' };
+}
+
+function scoreLowCloudDirect(cloudLow: number): number {
+  if (cloudLow < 5) return clamp(cloudLow / 20, 0, 1);
+  if (cloudLow < 20) return clamp(0.15 + (cloudLow - 5) / 40, 0, 1);
+  return bellScore(cloudLow, 45, 35);
+}
+
+function scoreRh700UpperDry(rh700: number): number {
+  if (rh700 <= 60) return clamp(0.55 + (60 - rh700) / 80, 0, 1);
+  return clamp(0.55 - (rh700 - 60) / 80, 0, 1);
+}
+
+function scoreInversion(t850: number, t925: number): { score: number; desc: string } {
+  const delta = t850 - t925;
+  if (delta <= 0) {
+    return {
+      score: clamp(0.12 + delta / 10, 0, 1),
+      desc: '无明显逆温，水汽易垂直扩散',
+    };
+  }
+  return {
+    score: bellScore(delta, 4.0, 4.5),
+    desc: `925→850hPa 逆温 +${delta.toFixed(1)}°C，利于压制云顶`,
+  };
 }
 
 export function evaluateSeaOfCloudsHourly(
@@ -43,215 +258,208 @@ export function evaluateSeaOfCloudsHourly(
   terrain: CloudSeaTerrain
 ): CloudSeaHourlyResult {
   const { effectiveElevationM, valleyElevationM, prominenceM } = terrain;
+  const viewingMode: 'peak_overlook' | 'valley_fill' =
+    prominenceM >= 350 && effectiveElevationM >= 600 ? 'peak_overlook' : 'valley_fill';
+  const isPeak = viewingMode === 'peak_overlook';
 
-  // 1. Terrain prominence fit (15 pts + plain cap)
-  let terrainRatio = clamp(prominenceM / 420, 0, 1);
-  let plainMultiplier = 1;
-  let terrainNote = '';
-  if (prominenceM >= 400) {
-    terrainNote = `相对周边谷底高差约 ${prominenceM}m，极利于俯瞰云海`;
-  } else if (prominenceM >= 150) {
-    terrainNote = `地形落差 ${prominenceM}m，需云顶压低至山腰以下方可见云海`;
-  } else if (effectiveElevationM < 450) {
-    terrainRatio = Math.min(terrainRatio, 0.25);
-    plainMultiplier = 0.34;
-    terrainNote = `平原/低丘地形 (落差仅 ${prominenceM}m)，缺少俯瞰视差；若为山峰请校准观景台海拔`;
-  } else {
-    terrainRatio = 0.45;
-    plainMultiplier = 0.72;
-    terrainNote = `高原台地周边落差偏小 (${prominenceM}m)，云海多呈贴地平流雾形态`;
-  }
-  const terrainScore = round1(terrainRatio * 15);
+  const lv925 = getLevel(hour.pressureProfile, 925);
+  const lv850 = getLevel(hour.pressureProfile, 850);
+  const lv700 = getLevel(hour.pressureProfile, 700);
 
-  // 2. Sub-summit moisture & low cloud deck accumulation (35 pts)
-  const belowLevels = hour.pressureProfile
-    .filter((p) => p.altitudeM < effectiveElevationM - 100)
-    .sort((a, b) => b.altitudeM - a.altitudeM);
+  const rh850 = lv850?.relativeHumidity ?? null;
+  const rh700 = lv700?.relativeHumidity ?? null;
+  const t850 = lv850?.temperatureC ?? null;
+  const t925 = lv925?.temperatureC ?? null;
+  const hasPressure = rh850 !== null && rh700 !== null && t850 !== null && t925 !== null;
 
-  const lclM = valleyElevationM + 125 * Math.max(0, hour.temperatureC - hour.dewPointC);
-  const lclFits =
-    lclM >= valleyElevationM - 50 && lclM <= effectiveElevationM - 100
-      ? 1
-      : lclM <= effectiveElevationM + 50
-        ? 0.55
-        : 0.2;
+  // Estimate cloud base & cloud top ASL using yunhai LCL formula
+  const cloudBaseAgl = estimateCloudBaseM(hour.temperatureC, hour.dewPointC);
+  const cloudBaseAsl = valleyElevationM + cloudBaseAgl;
+  const cloudTopAsl = cloudBaseAsl + (hour.cloudLow / 100) * 450 + (hour.cloudMid / 100) * 180;
+  const viewerAboveCloud = effectiveElevationM > cloudTopAsl || (isPeak && cloudBaseAsl < effectiveElevationM - 120);
 
-  let belowRhMax = hour.relativeHumidity;
-  let belowCloudMax = hour.cloudLow;
-  let moistureSource = `低云 ${Math.round(hour.cloudLow)}%`;
+  const { archetype, note: archetypeNote } = classifyArchetype({
+    cloudLow: hour.cloudLow,
+    cloudMid: hour.cloudMid,
+    visibilityM: hour.visibilityM,
+    rh: hour.relativeHumidity,
+    rh850,
+    t850,
+    t925,
+    precipRecent48hMm: hour.precipRecent48hMm,
+    viewingMode,
+    viewerAboveCloud,
+    month: hour.month,
+  });
 
-  if (belowLevels.length > 0) {
-    belowRhMax = Math.max(...belowLevels.map((l) => l.relativeHumidity));
-    belowCloudMax = Math.max(...belowLevels.map((l) => l.cloudCover), hour.cloudLow * 0.85);
-    const wettest = belowLevels.reduce((best, cur) =>
-      cur.relativeHumidity > best.relativeHumidity ? cur : best
-    );
-    moistureSource = `${wettest.pressureHpa}hPa(${Math.round(wettest.altitudeM)}m) 湿${Math.round(wettest.relativeHumidity)}% · 低云${Math.round(hour.cloudLow)}%`;
-  }
+  const { effectiveLow, note: visProxyNote } = inferEffectiveLowCloud({
+    cloudLow: hour.cloudLow,
+    visibilityM: hour.visibilityM,
+    elevationM: effectiveElevationM,
+    rh: hour.relativeHumidity,
+    archetype,
+  });
 
-  const rhAccumRatio = trapezoidRatio(belowRhMax, 52, 82, 100, 105);
-  const cloudAccumRatio = trapezoidRatio(belowCloudMax, 12, 48, 100, 105);
-  const moistureRatio = clamp(
-    0.45 * rhAccumRatio + 0.35 * cloudAccumRatio + 0.20 * lclFits,
-    0,
-    1
-  );
-  const moistureScore = round1(moistureRatio * 35);
+  // Factor scores (0..1) and weights following yunhai
+  const lowScore = scoreLowCloudDirect(effectiveLow);
+  const rhScore = rangeScore(hour.relativeHumidity, 75, 95);
+  const midScore = clamp((hour.relativeHumidity / 100) * 0.6 + bellScore(hour.cloudMid, 45, 35) * 0.4, 0, 1);
+  const windMs = hour.windSpeedKmh / 3.6;
+  const windScore = bellScore(windMs, 2.5, 4.0);
+  const rainScore = clamp(hour.precipRecent48hMm / 8.0, 0, 1) * 0.5 + (hour.precipitationMm <= 0.2 ? 1.0 : 0.3) * 0.5;
 
-  let moistureNote = '';
-  if (moistureRatio >= 0.72) {
-    moistureNote = '山顶下方水汽充沛且凝结高度合适，利于形成厚实平整云海';
-  } else if (moistureRatio >= 0.42) {
-    moistureNote = '谷底有一定水汽蓄积，可能出现局部碎云或流云';
-  } else {
-    moistureNote = '下层空气偏干或低云不足，难以托起大面积云海';
-  }
+  const rh850Score = hasPressure ? rangeScore(rh850, 80, 95) : rhScore;
+  const rh700Score = hasPressure ? scoreRh700UpperDry(rh700) : 0.5;
+  const invRes = hasPressure
+    ? scoreInversion(t850, t925)
+    : { score: clamp((hour.relativeHumidity - 70) / 25, 0, 1) * 0.7, desc: '缺少气压层，以湿度近似' };
 
-  // 3. Summit clearance above clouds (25 pts)
-  // Avoid being trapped inside whiteout fog at the viewpoint itself.
-  const summitInterp = interpolateProfileAtAltitude(
-    hour.pressureProfile,
-    effectiveElevationM,
-    hour.temperatureC,
-    hour.relativeHumidity
-  );
-  const aboveLevel = hour.pressureProfile
-    .filter((p) => p.altitudeM >= effectiveElevationM + 100)
-    .sort((a, b) => a.altitudeM - b.altitudeM)[0];
-
-  const summitRh = summitInterp.inRange ? summitInterp.relativeHumidity : hour.relativeHumidity;
-  const aboveRh = aboveLevel ? aboveLevel.relativeHumidity : summitRh * 0.85;
-  const effectiveSummitRh = belowLevels.length > 0 ? 0.55 * summitRh + 0.45 * aboveRh : hour.relativeHumidity;
-
-  let clarityRatio = trapezoidRatio(effectiveSummitRh, 20, 35, 76, 98);
-  let precipMult = 1;
-  let summitNote = '';
-
-  if (hour.precipitationMm >= 1.0) {
-    clarityRatio *= 0.2;
-    precipMult = 0.4;
-    summitNote = `降水明显 (${hour.precipitationMm.toFixed(1)}mm)，观景台易被雨雾笼罩`;
-  } else if (effectiveSummitRh >= 93) {
-    clarityRatio = Math.min(clarityRatio, 0.25);
-    summitNote = `山顶高度湿度极高 (${Math.round(effectiveSummitRh)}%)，谨防“身在云中白茫茫”`;
-  } else if (effectiveSummitRh <= 76) {
-    summitNote = `山顶空气干爽 (${Math.round(effectiveSummitRh)}%)，大概率立于云海之上`;
-  } else {
-    summitNote = '观景台处于云顶过渡带，云海可能时而漫过山头';
-  }
-  const summitScore = round1(clamp(clarityRatio, 0, 1) * 25);
-
-  // 4. Thermal inversion & gentle wind stability (25 pts)
-  let bestLapseRate = 0.65; // °C per 100m (standard atmosphere)
-  let inversionLabel = '常规递减';
-  const sortedLevels = [...hour.pressureProfile].sort((a, b) => a.altitudeM - b.altitudeM);
-
-  for (let i = 0; i < sortedLevels.length - 1; i++) {
-    const lo = sortedLevels[i];
-    const hi = sortedLevels[i + 1];
-    // Inspect layer below or straddling summit (skip very high stratosphere levels)
-    if (lo.altitudeM > effectiveElevationM + 1000) continue;
-    const dz = hi.altitudeM - lo.altitudeM;
-    if (dz < 150) continue;
-    // positive lapseRate = cooling with altitude; negative = temperature inversion!
-    const lapsePer100m = ((lo.temperatureC - hi.temperatureC) / dz) * 100;
-    if (lapsePer100m < bestLapseRate) {
-      bestLapseRate = lapsePer100m;
-      if (lapsePer100m <= 0) {
-        inversionLabel = `强逆温 (${lo.pressureHpa}→${hi.pressureHpa}hPa)`;
-      } else if (lapsePer100m <= 0.35) {
-        inversionLabel = `弱稳定层结 (${lapsePer100m.toFixed(2)}°C/100m)`;
-      } else {
-        inversionLabel = `递减 ${lapsePer100m.toFixed(2)}°C/100m`;
-      }
+  let elevScore = 0.25;
+  let elevNote = '';
+  if (isPeak) {
+    if (effectiveElevationM < cloudBaseAsl) {
+      elevScore = 0.15;
+      elevNote = `估算云底 ${Math.round(cloudBaseAsl)}m 高于观景台，难俯瞰云海`;
+    } else if (viewerAboveCloud && prominenceM >= 400) {
+      elevScore = 0.92;
+      elevNote = `观景台高出谷底 ${Math.round(prominenceM)}m，估算云底约 ${Math.round(cloudBaseAsl)}m`;
+    } else {
+      elevScore = 0.55;
+      elevNote = `峰顶处于云缘过渡层，云底约 ${Math.round(cloudBaseAsl)}m`;
     }
-  }
-
-  // Inversion ratio (15 pts max)
-  const inversionRatio = clamp((0.68 - bestLapseRate) / 0.72, 0.1, 1);
-  const inversionScore = round1(inversionRatio * 15);
-
-  // Gentle wind stability (10 pts max)
-  const windRatio = trapezoidRatio(hour.windSpeedKmh, -1, 3, 18, 42);
-  const windScore = round1(windRatio * 10);
-  const stabilityScore = round1(inversionScore + windScore);
-  const stabilityRatio = stabilityScore / 25;
-
-  let stabilityNote = '';
-  if (bestLapseRate <= 0) {
-    stabilityNote = '检测到典型逆温层结，云顶被死死压制在山谷下方';
-  } else if (hour.windSpeedKmh > 32) {
-    stabilityNote = `阵风偏强 (${Math.round(hour.windSpeedKmh)}km/h)，易吹散或撕裂云海结构`;
-  } else if (bestLapseRate <= 0.35 && hour.windSpeedKmh <= 20) {
-    stabilityNote = '大气层结较稳定且风速温和，利于云海保持平静';
   } else {
-    stabilityNote = '未见明显逆温层，云海层次偏弱或变化较快';
+    elevScore = effectiveLow < 15 ? clamp(effectiveLow / 30, 0, 1) * 0.25 : bellScore(prominenceM, 300, 300);
+    elevNote =
+      effectiveElevationM < 450 && prominenceM < 150
+        ? `平原/低丘地形 (落差仅 ${Math.round(prominenceM)}m)，不易形成高山俯瞰云海`
+        : `谷底参考 ${Math.round(valleyElevationM)}m · 落差 ${Math.round(prominenceM)}m`;
   }
 
-  const rawTotal = terrainScore + moistureScore + summitScore + stabilityScore;
-  // Without adequate sub-summit moisture or low cloud deck, inversion alone cannot yield a sea of clouds.
-  const dryValleyGate = moistureRatio < 0.38 ? clamp(moistureRatio / 0.38, 0.18, 1) : 1;
-  const finalProb = Math.round(
-    clamp(rawTotal * plainMultiplier * precipMult * dryValleyGate, 0, 100)
-  );
+  let weighted =
+    lowScore * 0.20 +
+    rh850Score * 0.16 +
+    rh700Score * 0.10 +
+    invRes.score * 0.14 +
+    rhScore * 0.08 +
+    midScore * 0.08 +
+    windScore * 0.06 +
+    rainScore * 0.08 +
+    elevScore * 0.10;
+
+  // Presence hard gate (yunhai: 0.22 + 0.78 * presence)
+  let presence = clamp(Math.max(effectiveLow, hour.cloudMid * 0.4) / 35, 0, 1);
+  if (isPeak && rh850 !== null) {
+    const peakMoisture = Math.max(
+      rangeScore(rh850, 60, 90) * 0.55,
+      rh700 !== null ? rangeScore(rh700, 55, 85) * 0.35 : 0
+    );
+    presence = Math.max(presence, peakMoisture);
+  }
+  if (archetype === 'type_a') presence = Math.max(presence, 0.55);
+  if (archetype === 'type_c') presence = Math.max(presence, 0.52);
+
+  weighted *= 0.22 + 0.78 * presence;
+
+  // Archetype & plausibility caps (yunhai)
+  if (archetype === 'fog_exclude') {
+    weighted = Math.min(weighted, 0.25);
+  } else if (archetype === 'type_a') {
+    weighted = Math.max(weighted, 0.58);
+  } else if (archetype === 'type_b') {
+    weighted = Math.max(weighted, hour.relativeHumidity >= 95 && hour.visibilityM <= 500 ? 0.60 : 0.48);
+  } else if (archetype === 'type_c') {
+    weighted = Math.max(weighted, hour.cloudLow >= 50 && rh850 !== null && rh850 >= 72 ? 0.62 : 0.52);
+  }
+
+  // Conservative dry/neutral caps
+  if (hour.cloudLow < 5 && hour.cloudMid < 5 && archetype === 'neutral') {
+    weighted = Math.min(weighted, 0.32);
+  }
+  if (rh850 !== null && rh850 < 50 && t850 !== null && t925 !== null && t850 - t925 <= 0 && Math.max(hour.cloudLow, hour.cloudMid) < 8) {
+    weighted = Math.min(weighted, 0.28);
+  }
+  if (isPeak && (hour.precipitationMm >= 0.3 || (hour.precipRecent48hMm >= 1.5 && hour.relativeHumidity >= 90))) {
+    weighted = Math.min(weighted, 0.38);
+  }
+  // Flat plain suppression
+  if (prominenceM < 150 && effectiveElevationM < 450) {
+    weighted = Math.min(weighted, 0.28);
+  }
+
+  const finalProb = Math.round(clamp(weighted, 0, 1) * 100);
 
   const factors: PredictionFactor[] = [
     {
-      id: 'terrain',
-      label: '地形落差适配',
-      score: terrainScore,
-      maxScore: 15,
+      id: 'low_cloud',
+      label: '低云直接证据 (20%)',
+      score: round1(lowScore * 20),
+      maxScore: 20,
+      valueText: visProxyNote
+        ? `模式 ${Math.round(hour.cloudLow)}% → 有效 ${Math.round(effectiveLow)}%`
+        : `低云 ${Math.round(hour.cloudLow)}% · 中云 ${Math.round(hour.cloudMid)}%`,
+      status: statusFromRatio(lowScore),
+      explanation:
+        archetypeNote ||
+        visProxyNote ||
+        (effectiveLow >= 25
+          ? '低云/层云信号充足，云海概率较高'
+          : '模式低云量偏少，难以铺满山谷'),
+    },
+    {
+      id: 'vertical',
+      label: '925–850–700hPa 垂直场',
+      score: round1((rh850Score * 0.16 + rh700Score * 0.10 + invRes.score * 0.14) * 100),
+      maxScore: 40,
+      valueText: hasPressure
+        ? `850湿 ${Math.round(rh850)}% · 700湿 ${Math.round(rh700)}% · ΔT ${(t850 - t925 >= 0 ? '+' : '')}${(t850 - t925).toFixed(1)}°C`
+        : `2m湿 ${Math.round(hour.relativeHumidity)}%（缺气压层）`,
+      status: statusFromRatio((rh850Score * 0.16 + rh700Score * 0.10 + invRes.score * 0.14) / 0.40),
+      explanation: invRes.desc,
+    },
+    {
+      id: 'elevation_match',
+      label: isPeak ? '峰顶俯瞰几何' : '地形落差与云底',
+      score: round1(elevScore * 10),
+      maxScore: 10,
       valueText: `海拔 ${Math.round(effectiveElevationM)}m · 落差 ${Math.round(prominenceM)}m`,
-      status: statusFromRatio(terrainRatio),
-      explanation: terrainNote,
+      status: statusFromRatio(elevScore),
+      explanation: elevNote,
     },
     {
-      id: 'moisture',
-      label: '下层水汽与低云',
-      score: moistureScore,
-      maxScore: 35,
-      valueText: moistureSource,
-      status: statusFromRatio(moistureRatio),
-      explanation: moistureNote,
-    },
-    {
-      id: 'clearance',
-      label: '山顶脱云视野',
-      score: summitScore,
-      maxScore: 25,
-      valueText: `山顶估计湿度 ${Math.round(effectiveSummitRh)}%`,
-      status: statusFromRatio(clarityRatio),
-      explanation: summitNote,
-    },
-    {
-      id: 'stability',
-      label: '逆温层与稳态微风',
-      score: stabilityScore,
-      maxScore: 25,
-      valueText: `${inversionLabel} · 风 ${Math.round(hour.windSpeedKmh)}km/h`,
-      status: statusFromRatio(stabilityRatio),
-      explanation: stabilityNote,
+      id: 'rain_wind',
+      label: '近48h雨后放晴与微风',
+      score: round1((rainScore * 0.08 + windScore * 0.06 + rhScore * 0.08 + midScore * 0.08) * 100),
+      maxScore: 30,
+      valueText: `48h雨 ${hour.precipRecent48hMm.toFixed(1)}mm · 风 ${windMs.toFixed(1)}m/s`,
+      status: statusFromRatio((rainScore * 0.08 + windScore * 0.06 + rhScore * 0.08 + midScore * 0.08) / 0.30),
+      explanation:
+        hour.precipRecent48hMm >= 2 && hour.precipitationMm <= 0.2
+          ? '近 48 小时有降水且当下转停，山谷蒸发水汽充沛'
+          : windMs > 8
+            ? '风速偏大，不利于云海稳定铺陈'
+            : '微风稳态条件适合云雾蓄积',
     },
   ];
 
   let summary = '';
-  if (prominenceM < 150 && effectiveElevationM < 450) {
-    summary = '当前为平原/低丘地形，不易形成高山俯瞰式云海';
-  } else if (finalProb >= 80) {
-    summary = '极佳云海窗口！逆温锁云且山顶视野通透';
-  } else if (finalProb >= 65) {
-    summary = '高概率出现壮观云海，建议关注日出前后的波澜形态';
-  } else if (finalProb >= 45) {
-    summary = '存在局部山谷流云或云雾机会，临近时段需复核低云高度';
-  } else if (effectiveSummitRh >= 93) {
-    summary = '观景台湿度偏饱和，大概率陷入云雾内部而非俯瞰云海';
+  if (archetype === 'fog_exclude') {
+    summary = `yunhai 规则判为「贴地雾/饱和云」，已限幅至 ${finalProb}%`;
+  } else if (prominenceM < 150 && effectiveElevationM < 450) {
+    summary = '平原/低丘地形缺少俯瞰落差，云海概率已保守限幅';
+  } else if (finalProb >= 75) {
+    summary = '云海条件极佳！低层湿润且层结稳定，建议守候日出前后';
+  } else if (finalProb >= 55) {
+    summary = '较高概率出现山谷云海或流云，建议结合 Windy 低云/云顶核验';
+  } else if (finalProb >= 35) {
+    summary = '存在一定水汽/云底机会，临近时段需复核低云厚度';
   } else {
-    summary = '云海条件偏弱，水汽或逆温支撑不足';
+    summary = '低云或逆温水汽支撑不足，出现成片云海的概率偏低';
   }
 
   return {
     time: hour.time,
     probability: finalProb,
+    archetype,
     factors,
     summary,
   };
@@ -274,7 +482,6 @@ export function evaluateSeaOfCloudsDay(
     };
   }
 
-  // Slight tie-breaker preference for classic dawn/morning cloud sea (04:00-09:00)
   let bestEntry = dayHours[0];
   let bestWeighted = -1;
 

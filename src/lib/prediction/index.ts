@@ -1,8 +1,10 @@
 import { getSolarDayInfo } from '@/lib/astronomy/solar';
 import {
+  AOD_PATH_DISTANCES_KM,
+  PATH_DISTANCES_KM,
   PRESSURE_LEVELS,
   type OpenMeteoBundle,
-  type OpenMeteoHorizonPointRaw,
+  type SolarPathBundle,
 } from '@/lib/open-meteo/client';
 import { LANDSCAPE_ORDER } from '@/lib/presets';
 import type {
@@ -16,14 +18,19 @@ import type {
   WeatherModel,
 } from '@/types/weather';
 import { evaluateSeaOfCloudsDay, evaluateSeaOfCloudsHourly } from './cloud-sea';
-import { evaluateGlow, type GlowCloudSample } from './glow';
+import { evaluateGlow, type CloudLayersFraction } from './glow';
 import {
+  clamp,
   estimateFreezingLevelM,
   estimateVisibilityM,
-  findClosestHourIndex,
   formatHHMM,
+  interpolateIsoHourly,
+  shiftIsoMinutes,
 } from './helpers';
 import { evaluateRimeDay, evaluateRimeHourly, isRimeWetSubZero } from './rime';
+
+/** Exact peak offset from kirklin/twilit: glow peaks ~10 min before sunrise / after sunset. */
+const GLOW_PEAK_OFFSET_MINUTES = 10;
 
 function numAt(arr: Array<number | null> | string[] | undefined, idx: number, fallback = 0): number {
   if (!arr || idx < 0 || idx >= arr.length) return fallback;
@@ -37,17 +44,70 @@ function nullableNumAt(arr: Array<number | null> | string[] | undefined, idx: nu
   return typeof v === 'number' && Number.isFinite(v) ? v : null;
 }
 
-function sampleHorizonCloud(
-  point: OpenMeteoHorizonPointRaw | null,
-  targetIso: string
-): GlowCloudSample | null {
-  if (!point || !point.hourly?.time?.length) return null;
-  const idx = findClosestHourIndex(point.hourly.time, targetIso);
-  return {
-    cloudLow: numAt(point.hourly.cloud_cover_low, idx, 0),
-    cloudMid: numAt(point.hourly.cloud_cover_mid, idx, 0),
-    cloudHigh: numAt(point.hourly.cloud_cover_high, idx, 0),
+function shiftIsoDateTime(isoLocal: string, deltaMinutes: number): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(isoLocal);
+  if (!m) return isoLocal;
+  const ms =
+    Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5])) +
+    deltaMinutes * 60000;
+  const d = new Date(ms);
+  const yyyy = d.getUTCFullYear();
+  const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(d.getUTCDate()).padStart(2, '0');
+  const hh = String(d.getUTCHours()).padStart(2, '0');
+  const min = String(d.getUTCMinutes()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}T${hh}:${min}`;
+}
+
+function sampleGlowSection(params: {
+  localTimes: string[];
+  localLow: Array<number | null>;
+  localMid: Array<number | null>;
+  localHigh: Array<number | null>;
+  localAod: { times: string[]; values: Array<number | null> } | null;
+  path: SolarPathBundle;
+  targetIso: string;
+}): { section: CloudLayersFraction[]; aod: Array<number | null>; hasRemotePath: boolean } {
+  const { localTimes, localLow, localMid, localHigh, localAod, path, targetIso } = params;
+
+  const localSample: CloudLayersFraction = {
+    low: clamp((interpolateIsoHourly(localTimes, localLow, targetIso) ?? 0) / 100, 0, 1),
+    mid: clamp((interpolateIsoHourly(localTimes, localMid, targetIso) ?? 0) / 100, 0, 1),
+    high: clamp((interpolateIsoHourly(localTimes, localHigh, targetIso) ?? 0) / 100, 0, 1),
   };
+
+  let hasRemotePath = false;
+  const section: CloudLayersFraction[] = [localSample];
+
+  for (let i = 0; i < PATH_DISTANCES_KM.length - 1; i++) {
+    const pt = path.cloudPoints[i];
+    if (pt && pt.hourly?.time?.length) {
+      hasRemotePath = true;
+      section.push({
+        low: clamp((interpolateIsoHourly(pt.hourly.time, pt.hourly.cloud_cover_low, targetIso) ?? 0) / 100, 0, 1),
+        mid: clamp((interpolateIsoHourly(pt.hourly.time, pt.hourly.cloud_cover_mid, targetIso) ?? 0) / 100, 0, 1),
+        high: clamp((interpolateIsoHourly(pt.hourly.time, pt.hourly.cloud_cover_high, targetIso) ?? 0) / 100, 0, 1),
+      });
+    } else {
+      // Fallback to local cloud layers if remote ray point unavailable
+      section.push(localSample);
+    }
+  }
+
+  const aod: Array<number | null> = PATH_DISTANCES_KM.map((dist) => {
+    if (dist === 0) {
+      return localAod ? interpolateIsoHourly(localAod.times, localAod.values, targetIso) : null;
+    }
+    if ((AOD_PATH_DISTANCES_KM as readonly number[]).includes(dist)) {
+      const aq = path.aodByDistanceKm[dist];
+      if (aq && aq.hourly?.time?.length) {
+        return interpolateIsoHourly(aq.hourly.time, aq.hourly.aerosol_optical_depth, targetIso);
+      }
+    }
+    return null;
+  });
+
+  return { section, aod, hasRemotePath };
 }
 
 export function buildLocationForecast(
@@ -58,13 +118,31 @@ export function buildLocationForecast(
   const h = forecast.hourly;
   const times = h.time ?? [];
 
-  // Map AQ timestamps for quick lookup (AQ covers 5 days, forecast covers 7 days)
+  const localLowArr = (h.cloud_cover_low ?? []) as Array<number | null>;
+  const localMidArr = (h.cloud_cover_mid ?? []) as Array<number | null>;
+  const localHighArr = (h.cloud_cover_high ?? []) as Array<number | null>;
+  const localPrecipArr = (h.precipitation ?? []) as Array<number | null>;
+
+  const localAodSeries =
+    airQuality?.hourly?.time?.length
+      ? {
+          times: airQuality.hourly.time,
+          values: airQuality.hourly.aerosol_optical_depth,
+        }
+      : null;
+
   const aqMap = new Map<string, number>();
-  if (airQuality?.hourly?.time) {
-    airQuality.hourly.time.forEach((t, idx) => aqMap.set(t, idx));
+  if (localAodSeries) {
+    localAodSeries.times.forEach((t, idx) => aqMap.set(t, idx));
   }
 
-  // First pass: construct hourly base points and compute hourly Cloud Sea & Rime scores
+  // Rolling 48h precipitation prefix sum for yunhai Cloud Sea model
+  const precipAll = times.map((_, idx) => numAt(localPrecipArr, idx, 0));
+  const precipPrefix: number[] = [0];
+  for (let i = 0; i < precipAll.length; i++) {
+    precipPrefix.push(precipPrefix[i] + precipAll[i]);
+  }
+
   const hourlyAll: HourlySeriesPoint[] = [];
   const cloudSeaByIdx: Array<{
     hour: Parameters<typeof evaluateSeaOfCloudsHourly>[0];
@@ -79,10 +157,12 @@ export function buildLocationForecast(
 
   for (let i = 0; i < times.length; i++) {
     const time = times[i];
+    const month = Number(time.slice(5, 7)) || 1;
     const temperature = numAt(h.temperature_2m, i, 0);
     const relativeHumidity = numAt(h.relative_humidity_2m, i, 60);
     const dewPoint = numAt(h.dew_point_2m, i, temperature - 4);
-    const precipitation = numAt(h.precipitation, i, 0);
+    const precipitation = precipAll[i];
+    const precipRecent48hMm = precipPrefix[i] - precipPrefix[Math.max(0, i - 48)];
     const weatherCode = numAt(h.weather_code, i, 0);
     const cloudCover = numAt(h.cloud_cover, i, 0);
     const cloudLow = numAt(h.cloud_cover_low, i, 0);
@@ -130,11 +210,15 @@ export function buildLocationForecast(
 
     const csHour = {
       time,
+      month,
       temperatureC: temperature,
       dewPointC: dewPoint,
       relativeHumidity,
       cloudLow,
+      cloudMid,
+      visibilityM: visibility,
       precipitationMm: precipitation,
+      precipRecent48hMm,
       windSpeedKmh: windSpeed,
       pressureProfile,
     };
@@ -185,7 +269,6 @@ export function buildLocationForecast(
     });
   }
 
-  // Group indices by date string (YYYY-MM-DD)
   const dayIndicesMap = new Map<string, number[]>();
   times.forEach((t, idx) => {
     const d = t.slice(0, 10);
@@ -194,7 +277,6 @@ export function buildLocationForecast(
     else dayIndicesMap.set(d, [idx]);
   });
 
-  // Build daily forecasts
   const utcOffsetMin = Math.round((forecast.utc_offset_seconds ?? 0) / 60);
   const daily = forecast.daily;
   const days: DailyLandscapeForecast[] = [];
@@ -214,54 +296,53 @@ export function buildLocationForecast(
       utcOffsetMin
     );
 
-    const srIdx = findClosestHourIndex(times, sunriseIso);
-    const ssIdx = findClosestHourIndex(times, sunsetIso);
+    // Evaluate twilit glow at exact peak moment (sunrise - 10m, sunset + 10m) using linear interpolation
+    const srTargetIso = shiftIsoDateTime(sunriseIso, -GLOW_PEAK_OFFSET_MINUTES);
+    const srSample = sampleGlowSection({
+      localTimes: times,
+      localLow: localLowArr,
+      localMid: localMidArr,
+      localHigh: localHighArr,
+      localAod: localAodSeries,
+      path: sunriseHorizon,
+      targetIso: srTargetIso,
+    });
+    const srPrecip = interpolateIsoHourly(times, localPrecipArr, srTargetIso) ?? 0;
 
-    const prev3hSum = (centerIdx: number) => {
-      let sum = 0;
-      for (let k = Math.max(0, centerIdx - 3); k < centerIdx; k++) {
-        sum += hourlyAll[k]?.precipitation ?? 0;
-      }
-      return sum;
-    };
-
-    const srPoint = hourlyAll[srIdx] ?? hourlyAll[0];
     const sunriseScore = evaluateGlow({
       type: 'sunrise',
       eventIso: sunriseIso,
       azimuthDeg: solarDay.sunriseAzimuthDeg || sunriseHorizon.azimuthDeg,
-      local: {
-        cloudLow: srPoint.cloudLow,
-        cloudMid: srPoint.cloudMid,
-        cloudHigh: srPoint.cloudHigh,
-      },
-      horizon120: sampleHorizonCloud(sunriseHorizon.near120, sunriseIso),
-      horizon240: sampleHorizonCloud(sunriseHorizon.far240, sunriseIso),
-      aod: srPoint.aod,
-      visibilityM: srPoint.visibility,
-      relativeHumidity: srPoint.relativeHumidity,
-      precipitationMm: srPoint.precipitation,
-      prev3hPrecipMm: prev3hSum(srIdx),
+      section: srSample.section,
+      aod: srSample.aod,
+      precipitationMm: srPrecip,
+      hasRemotePath: srSample.hasRemotePath,
     });
+    // Ensure bestWindow reflects exact formatted HH:MM peak
+    sunriseScore.bestWindow.peakTime = shiftIsoMinutes(sunriseIso, -GLOW_PEAK_OFFSET_MINUTES);
 
-    const ssPoint = hourlyAll[ssIdx] ?? hourlyAll[0];
+    const ssTargetIso = shiftIsoDateTime(sunsetIso, GLOW_PEAK_OFFSET_MINUTES);
+    const ssSample = sampleGlowSection({
+      localTimes: times,
+      localLow: localLowArr,
+      localMid: localMidArr,
+      localHigh: localHighArr,
+      localAod: localAodSeries,
+      path: sunsetHorizon,
+      targetIso: ssTargetIso,
+    });
+    const ssPrecip = interpolateIsoHourly(times, localPrecipArr, ssTargetIso) ?? 0;
+
     const sunsetScore = evaluateGlow({
       type: 'sunset',
       eventIso: sunsetIso,
       azimuthDeg: solarDay.sunsetAzimuthDeg || sunsetHorizon.azimuthDeg,
-      local: {
-        cloudLow: ssPoint.cloudLow,
-        cloudMid: ssPoint.cloudMid,
-        cloudHigh: ssPoint.cloudHigh,
-      },
-      horizon120: sampleHorizonCloud(sunsetHorizon.near120, sunsetIso),
-      horizon240: sampleHorizonCloud(sunsetHorizon.far240, sunsetIso),
-      aod: ssPoint.aod,
-      visibilityM: ssPoint.visibility,
-      relativeHumidity: ssPoint.relativeHumidity,
-      precipitationMm: ssPoint.precipitation,
-      prev3hPrecipMm: prev3hSum(ssIdx),
+      section: ssSample.section,
+      aod: ssSample.aod,
+      precipitationMm: ssPrecip,
+      hasRemotePath: ssSample.hasRemotePath,
     });
+    sunsetScore.bestWindow.peakTime = shiftIsoMinutes(sunsetIso, GLOW_PEAK_OFFSET_MINUTES);
 
     const idxs = dayIndicesMap.get(dateStr) ?? [];
     const { score: seaOfCloudsScore, peakProfile } = evaluateSeaOfCloudsDay(
@@ -285,11 +366,10 @@ export function buildLocationForecast(
         rime: rimeScore,
       },
       peakPressureProfile:
-        peakProfile.length > 0 ? peakProfile : srPoint?.pressureProfile ?? [],
+        peakProfile.length > 0 ? peakProfile : hourlyAll[idxs[0] ?? 0]?.pressureProfile ?? [],
     });
   }
 
-  // Pick current hour closest to now in target timezone
   const currentIdx = findCurrentLocalHourIndex(times, forecast.utc_offset_seconds ?? 0);
   const curPoint = hourlyAll[currentIdx] ?? hourlyAll[0];
   const hourly72 = hourlyAll.slice(currentIdx, currentIdx + 72);

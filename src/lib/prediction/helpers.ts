@@ -31,6 +31,79 @@ export function trapezoidRatio(
   return (zeroMax - val) / Math.max(1e-6, zeroMax - idealMax);
 }
 
+/**
+ * Bell scoring helper adapted from TIMtechnology/yunhai (MIT).
+ */
+export function bellScore(value: number, ideal: number, width: number): number {
+  const distance = Math.abs(value - ideal);
+  return clamp(1.0 - distance / Math.max(1e-6, width), 0, 1);
+}
+
+/**
+ * Range scoring helper adapted from TIMtechnology/yunhai (MIT).
+ */
+export function rangeScore(value: number, low: number, high: number): number {
+  if (!Number.isFinite(value)) return 0;
+  if (value >= low && value <= high) return 1.0;
+  if (value < low) return clamp(1.0 - (low - value) / Math.max(low, 1), 0, 1);
+  return clamp(1.0 - (value - high) / Math.max(100 - high, 1), 0, 1);
+}
+
+/**
+ * Lifting condensation level (cloud base height AGL in meters),
+ * adapted from TIMtechnology/yunhai (MIT).
+ */
+export function estimateCloudBaseM(tempC: number, dewPointC: number): number {
+  const spread = Math.max(tempC - dewPointC, 0.1);
+  return spread * 125.0;
+}
+
+/**
+ * Linear interpolation of a local ISO hourly series at `targetIso`,
+ * adapted from kirklin/twilit `valueAt` (MIT).
+ */
+export function interpolateIsoHourly(
+  times: readonly string[],
+  values: readonly (number | null | undefined)[],
+  targetIso: string
+): number | null {
+  if (times.length === 0) return null;
+  const toMinutes = (iso: string): number => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso);
+    if (!m) return Number.NaN;
+    return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5])) / 60000;
+  };
+  const target = toMinutes(targetIso);
+  if (!Number.isFinite(target)) return null;
+
+  const first = toMinutes(times[0]);
+  const last = toMinutes(times[times.length - 1]);
+  if (target < first || target > last) return null;
+
+  let lo = 0;
+  let hi = times.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (toMinutes(times[mid]) <= target) lo = mid;
+    else hi = mid;
+  }
+
+  const tLo = toMinutes(times[lo]);
+  const tHi = toMinutes(times[hi]);
+  const vLo = values[lo] ?? null;
+  const vHi = values[hi] ?? null;
+  if (target === tLo) return typeof vLo === 'number' && Number.isFinite(vLo) ? vLo : null;
+  if (target === tHi) return typeof vHi === 'number' && Number.isFinite(vHi) ? vHi : null;
+  if (vLo === null || vHi === null || !Number.isFinite(vLo) || !Number.isFinite(vHi)) {
+    return typeof vLo === 'number' && Number.isFinite(vLo)
+      ? vLo
+      : typeof vHi === 'number' && Number.isFinite(vHi)
+        ? vHi
+        : null;
+  }
+  return vLo + ((vHi - vLo) * (target - tLo)) / Math.max(1e-6, tHi - tLo);
+}
+
 export function statusFromRatio(ratio: number): FactorStatus {
   if (ratio >= 0.68) return 'good';
   if (ratio >= 0.38) return 'warn';
