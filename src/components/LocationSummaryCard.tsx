@@ -220,7 +220,7 @@ export function LocationSummaryCard({
           </div>
         ) : summary && snapshot ? (
           <>
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-2 rounded-[22px] bg-[#faf6f1]/75 px-4 py-3">
+            <div className="paper-inset mt-5 flex flex-wrap items-center justify-between gap-2 px-4 py-3">
               <div className="flex items-baseline gap-2.5">
                 <span className="font-editorial text-[28px] font-normal leading-none tabular-nums text-[#5c4033]">
                   {summary.current.temperature.toFixed(1)}°C
@@ -254,7 +254,7 @@ export function LocationSummaryCard({
       </div>
 
       {/* Footer CTA */}
-      <div className="mt-6 flex items-center justify-between gap-3 border-t border-[#5c4033]/12 pt-4">
+      <div className="mt-6 flex items-center justify-between gap-3 border-t border-[#e9e0d4] pt-4">
         <span className="text-[13px] tabular-nums text-[#5c4033]/58">
           {summary
             ? `观测于 ${new Date(summary.fetchedAt).toLocaleTimeString('zh-CN', {

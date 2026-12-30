@@ -95,16 +95,16 @@ export function ForecastCharts({
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
       {/* 1. 72h Cloud Sea & Rime Probability (7-col) */}
-      <div className="paper-card-steady p-6 sm:p-8 lg:col-span-7">
-        <div className="mb-4">
-          <h4 className="font-editorial text-[24px] font-medium text-[#5c4033]">
+      <div className="paper-card-steady p-4 sm:p-7 lg:col-span-7">
+        <div className="mb-3 sm:mb-4">
+          <h4 className="font-editorial text-[20px] font-medium text-[#5c4033] sm:text-[24px]">
             未来 72 小时 · 云海 &amp; 雾凇概率
           </h4>
-          <p className="mt-1 text-[14px] text-[#5c4033]/68">
+          <p className="mt-0.5 text-[13px] text-[#7a6658] sm:text-[14px]">
             识别连续高概率窗口与清晨结凇 / 锁云峰值
           </p>
         </div>
-        <div className="h-[250px] w-full">
+        <div className="h-[210px] w-full sm:h-[250px]">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={chartData} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
               <defs>
@@ -163,16 +163,16 @@ export function ForecastCharts({
       </div>
 
       {/* 2. 72h Cloud Layers (5-col) */}
-      <div className="paper-card-steady p-6 sm:p-8 lg:col-span-5">
-        <div className="mb-4">
-          <h4 className="font-editorial text-[24px] font-medium text-[#5c4033]">
+      <div className="paper-card-steady p-4 sm:p-7 lg:col-span-5">
+        <div className="mb-3 sm:mb-4">
+          <h4 className="font-editorial text-[20px] font-medium text-[#5c4033] sm:text-[24px]">
             三层云量分布
           </h4>
-          <p className="mt-1 text-[14px] text-[#5c4033]/68">
+          <p className="mt-0.5 text-[13px] text-[#7a6658] sm:text-[14px]">
             中高云适中利好火烧云，低云充沛利好云海
           </p>
         </div>
-        <div className="h-[250px] w-full">
+        <div className="h-[210px] w-full sm:h-[250px]">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={chartData} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 4" stroke="rgba(92,64,51,0.12)" />
@@ -220,16 +220,16 @@ export function ForecastCharts({
       </div>
 
       {/* 3. Temperature, Dew Point & Freezing Line (5-col) */}
-      <div className="paper-card-steady p-6 sm:p-8 lg:col-span-5">
-        <div className="mb-4">
-          <h4 className="font-editorial text-[24px] font-medium text-[#5c4033]">
+      <div className="paper-card-steady p-4 sm:p-7 lg:col-span-5">
+        <div className="mb-3 sm:mb-4">
+          <h4 className="font-editorial text-[20px] font-medium text-[#5c4033] sm:text-[24px]">
             气温 / 露点与冰点线
           </h4>
-          <p className="mt-1 text-[14px] text-[#5c4033]/68">
+          <p className="mt-0.5 text-[13px] text-[#7a6658] sm:text-[14px]">
             气温 ≤ 0°C 且温露差小预示过冷雾凇
           </p>
         </div>
-        <div className="h-[250px] w-full">
+        <div className="h-[210px] w-full sm:h-[250px]">
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={chartData} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 4" stroke="rgba(92,64,51,0.12)" />
@@ -294,14 +294,14 @@ export function ForecastCharts({
       </div>
 
       {/* 4. Vertical Atmospheric Profile vs Summit Elevation (7-col) */}
-      <div className="paper-card-steady p-6 sm:p-8 lg:col-span-7">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+      <div className="paper-card-steady p-4 sm:p-7 lg:col-span-7">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 sm:mb-4">
           <div>
-            <h4 className="font-editorial text-[24px] font-medium text-[#5c4033]">
-              云海峰值时刻 · 垂直大气剖面 (925–500hPa)
+            <h4 className="font-editorial text-[20px] font-medium text-[#5c4033] sm:text-[24px]">
+              云海峰值时刻 · 垂直大气剖面
             </h4>
-            <p className="mt-1 text-[14px] text-[#5c4033]/68">
-              对比观景台海拔 ({Math.round(elevationM)}m) 与各气压层湿度/气温，判断是否立于云海之上
+            <p className="mt-0.5 text-[13px] text-[#7a6658] sm:text-[14px]">
+              对比观景台 ({Math.round(elevationM)}m) 与 925–500hPa 湿度/气温
             </p>
           </div>
           {selectedDay && (
@@ -310,7 +310,7 @@ export function ForecastCharts({
             </span>
           )}
         </div>
-        <div className="h-[250px] w-full">
+        <div className="h-[220px] w-full sm:h-[250px]">
           {profileData.length > 0 ? (
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart
@@ -351,8 +351,11 @@ export function ForecastCharts({
                     label={{
                       value: `观景台 ${Math.round(elevationM)}m`,
                       fill: '#5c4033',
-                      fontSize: 11,
-                      position: 'insideTopRight',
+                      fontSize: 10,
+                      fontWeight: 600,
+                      position: 'insideBottomRight',
+                      dy: -2,
+                      style: { paintOrder: 'stroke', stroke: '#ffffff', strokeWidth: 3 },
                     }}
                   />
                 )}

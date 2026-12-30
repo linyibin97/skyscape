@@ -26,15 +26,15 @@ export function LandscapeIcon({
 
 export function levelBadgeClass(probability: number): string {
   if (probability >= 80) {
-    return 'blob-sage text-[#5c4033]';
+    return 'blob-sage';
   }
   if (probability >= 65) {
-    return 'blob-terracotta text-[#5c4033]';
+    return 'blob-terracotta';
   }
   if (probability >= 45) {
-    return 'blob-lake text-[#5c4033]';
+    return 'blob-lake';
   }
-  return 'bg-[#5c4033]/8 text-[#5c4033]/70';
+  return 'blob-linen';
 }
 
 export function LandscapeMeter({
@@ -54,8 +54,8 @@ export function LandscapeMeter({
 
   return (
     <div
-      className={`rounded-[22px] transition-colors duration-300 ease-out ${
-        isHigh ? meta.bgClass : 'bg-[#faf6f1]/72'
+      className={`rounded-[22px] border border-[#e9e0d4] transition-colors duration-500 ease-in-out ${
+        isHigh ? `${meta.bgClass} border-transparent` : 'bg-[#faf6f1]'
       } ${compact ? 'px-3 py-2.5' : 'px-4 py-3.5'}`}
     >
       <div className="flex items-center justify-between gap-1.5">
@@ -79,7 +79,7 @@ export function LandscapeMeter({
           {clamped}%
         </span>
       </div>
-      <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#5c4033]/10">
+      <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#e9e0d4]">
         <div
           className={`organic-bar h-full rounded-full bg-gradient-to-r ${meta.barClass}`}
           style={{ width: `${Math.max(4, clamped)}%` }}

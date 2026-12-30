@@ -60,56 +60,53 @@ export function Navbar() {
   const containerWidth = pathname.startsWith('/map') ? 'max-w-[1440px]' : 'max-w-[1180px]';
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#5c4033]/12 bg-[#faf6f1]/92 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-[#e9e0d4] bg-[#faf6f1]/92 backdrop-blur-md">
       <div
-        className={`mx-auto flex h-[76px] ${containerWidth} items-center justify-between gap-3 px-6 sm:px-8`}
+        className={`mx-auto flex h-[60px] ${containerWidth} items-center justify-between gap-1.5 px-3 sm:h-[76px] sm:gap-3 sm:px-8`}
       >
-        <div className="flex items-center gap-6">
-          <Link href="/" className="group flex items-center gap-3">
-            <div className="blob-icon flex h-10 w-10 items-center justify-center bg-[#8b9d77]/22 text-[#5c4033] transition-colors duration-300 ease-out group-hover:bg-[#8b9d77]/35">
-              <Leaf className="h-4.5 w-4.5 text-[#5c4033]" />
+        <div className="flex min-w-0 items-center gap-2 sm:gap-5">
+          <Link href="/" className="group flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#e9e0d4] py-1 pl-1 pr-2.5 transition-colors duration-500 ease-in-out hover:bg-[#e1d6c6] sm:gap-2.5 sm:py-1.5 sm:pl-2 sm:pr-4">
+            <div className="blob-icon flex h-6 w-6 shrink-0 items-center justify-center bg-[#5c4033] text-[#faf6f1] sm:h-7 sm:w-7">
+              <Leaf className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
             </div>
-            <div className="leading-none">
-              <div className="flex items-baseline gap-2">
-                <span className="font-editorial text-[23px] font-medium tracking-[-0.01em] text-[#5c4033]">
-                  SkyScape
-                </span>
-                <span className="text-[12px] font-medium tracking-[0.14em] text-[#8b9d77]">
-                  天景志
-                </span>
-              </div>
-              <p className="mt-1 hidden text-[11px] tracking-[0.12em] text-[#5c4033]/60 sm:block">
-                朝霞 · 晚霞 · 云海 · 雾凇
-              </p>
+            <div className="flex items-baseline gap-1.5 leading-none">
+              <span className="font-editorial text-[15px] font-medium tracking-[-0.01em] text-[#5c4033] sm:text-[19px]">
+                SkyScape
+              </span>
+              <span className="hidden text-[11px] font-medium tracking-[0.12em] text-[#4a5e38] sm:inline">
+                天景志
+              </span>
             </div>
           </Link>
 
-          <nav className="flex items-center gap-1 rounded-full bg-[#e9e0d4]/80 p-1">
+          <nav className="flex shrink-0 items-center gap-0.5 rounded-full border border-[#e9e0d4] bg-[#ffffff] p-0.5 sm:gap-1 sm:p-1">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active =
                 item.href === '/'
                   ? pathname === '/'
                   : pathname.startsWith(item.href);
+              const shortLabel = item.href === '/' ? '看板' : '地图';
               return (
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`organic-pill flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[14px] font-medium ${
+                  className={`organic-pill flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[12px] font-medium sm:gap-1.5 sm:px-4 sm:text-[14px] ${
                     active
                       ? 'bg-[#5c4033] text-[#faf6f1]'
                       : 'text-[#5c4033]/75 hover:bg-[#8b9d77]/18 hover:text-[#5c4033]'
                   }`}
                 >
-                  <Icon className="h-3.5 w-3.5" />
-                  <span>{item.label}</span>
+                  <Icon className="h-3.5 w-3.5 shrink-0" />
+                  <span className="sm:hidden">{shortLabel}</span>
+                  <span className="hidden sm:inline">{item.label}</span>
                 </Link>
               );
             })}
           </nav>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <div className="rounded-input-compact hidden items-center gap-2 md:flex">
             <span className="text-[12px] font-medium tracking-[0.1em] text-[#5c4033]/60">
               模式
@@ -133,9 +130,9 @@ export function Navbar() {
             onClick={handleExport}
             title="导出订阅地点 JSON 备份"
             aria-label="导出订阅地点 JSON 备份"
-            className="organic-pill flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-[#e9e0d4] text-[#5c4033] hover:bg-[#8b9d77]/28"
+            className="organic-pill flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#e9e0d4] text-[#5c4033] hover:bg-[#8b9d77]/28 sm:h-9 sm:w-9"
           >
-            <Download className="h-4 w-4" />
+            <Download className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
           </button>
 
           <button
@@ -143,9 +140,9 @@ export function Navbar() {
             onClick={() => fileRef.current?.click()}
             title="导入订阅地点 JSON 备份"
             aria-label="导入订阅地点 JSON 备份"
-            className="organic-pill flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-[#e9e0d4] text-[#5c4033] hover:bg-[#8b9d77]/28"
+            className="organic-pill flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#e9e0d4] text-[#5c4033] hover:bg-[#8b9d77]/28 sm:h-9 sm:w-9"
           >
-            <Upload className="h-4 w-4" />
+            <Upload className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
           </button>
           <input
             ref={fileRef}
@@ -158,7 +155,7 @@ export function Navbar() {
       </div>
 
       {/* Mobile model bar */}
-      <div className="flex items-center justify-between border-t border-[#5c4033]/10 px-6 py-2 md:hidden">
+      <div className="flex items-center justify-between border-t border-[#5c4033]/10 px-3 py-2 sm:px-6 md:hidden">
         <span className="text-[12px] font-medium tracking-[0.14em] text-[#5c4033]/65">
           气象模式
         </span>

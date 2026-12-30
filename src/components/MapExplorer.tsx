@@ -259,7 +259,7 @@ export function MapExplorer() {
   const selectedDay = forecast?.days[dayTab];
 
   return (
-    <div className="flex h-[calc(100vh-4.75rem)] flex-col md:flex-row">
+    <div className="flex h-[calc(100vh-110px)] flex-col overflow-hidden md:h-[calc(100vh-77px)] md:flex-row">
       {/* Left: Interactive Map */}
       <div className="relative h-[50vh] min-h-[340px] flex-1 md:h-full">
         <LeafletMapClient
@@ -380,8 +380,8 @@ export function MapExplorer() {
         </div>
       </div>
 
-      {/* Right: Warm Linen Probe Drawer */}
-      <aside className="flex w-full shrink-0 flex-col overflow-y-auto border-t border-[#5c4033]/12 bg-[#e9e0d4]/85 md:h-full md:w-[390px] md:border-l md:border-t-0 lg:w-[410px]">
+      {/* Right: Crisp Warm Cream / White Layered Probe Drawer */}
+      <aside className="flex w-full shrink-0 flex-col overflow-y-auto border-t border-[#e9e0d4] bg-[#faf6f1] md:h-full md:w-[390px] md:border-l md:border-t-0 lg:w-[410px]">
         {!probeCoord ? (
           <div className="flex flex-1 flex-col items-center justify-center p-10 text-center">
             <MapPin className="h-9 w-9 text-[#8b9d77]" />
@@ -458,7 +458,7 @@ export function MapExplorer() {
             </div>
 
             {/* Elevation Calibration */}
-            <div className="rounded-[24px] bg-[#faf6f1]/75 p-4">
+            <div className="rounded-[24px] border border-[#e9e0d4] bg-[#ffffff] p-4">
               <div className="flex items-center justify-between text-[13px]">
                 <span className="inline-flex items-center gap-1.5 font-medium text-[#5c4033]">
                   <Mountain className="h-3.5 w-3.5 text-[#8b9d77]" />
@@ -506,7 +506,7 @@ export function MapExplorer() {
               </div>
             ) : forecast && selectedDay ? (
               <>
-                <div className="flex items-center justify-between rounded-[22px] bg-[#faf6f1]/78 px-4 py-3">
+                <div className="flex items-center justify-between rounded-[22px] border border-[#e9e0d4] bg-[#ffffff] px-4 py-3">
                   <div className="flex items-baseline gap-2.5">
                     <span className="font-editorial text-[26px] font-medium tabular-nums text-[#5c4033]">
                       {forecast.current.temperature.toFixed(1)}°C
@@ -522,7 +522,7 @@ export function MapExplorer() {
                 </div>
 
                 {/* Day toggle */}
-                <div className="flex items-center gap-1 rounded-full bg-[#faf6f1]/72 p-1">
+                <div className="flex items-center gap-1 rounded-full border border-[#e9e0d4] bg-[#ffffff] p-1">
                   {([0, 1] as Array<0 | 1>).map((idx) => {
                     const d = forecast.days[idx];
                     if (!d) return null;

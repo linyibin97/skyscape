@@ -119,8 +119,18 @@ export function DashboardView() {
 
   return (
     <div className="mx-auto max-w-[1180px] px-6 py-12 sm:px-10 sm:py-16">
-      {/* Asymmetric 7:5 Editorial Hero */}
-      <section className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12">
+      {/* Asymmetric 7:5 Editorial Hero with faint organic backdrop blobs */}
+      <section className="relative grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -left-20 -top-12 -z-10 h-64 w-72 bg-[#e9e0d4]/55"
+          style={{ borderRadius: '40% 60% 70% 30% / 40% 50% 60% 50%' }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-16 top-16 -z-10 h-56 w-64 bg-[#8b9d77]/12"
+          style={{ borderRadius: '60% 40% 55% 45% / 45% 55% 45% 55%' }}
+        />
         <div className="flex flex-col justify-center lg:col-span-7">
           <div>
             <span className="blob-badge blob-sage">
@@ -164,14 +174,14 @@ export function DashboardView() {
               当前观测摘要
             </div>
             <div className="mt-5 grid grid-cols-2 gap-4">
-              <div className="rounded-[24px] bg-[#faf6f1]/78 p-4">
-                <div className="text-[13px] text-[#5c4033]/62">已订阅地点</div>
+              <div className="paper-inset p-4">
+                <div className="text-[13px] text-[#7a6658]">已订阅地点</div>
                 <div className="font-editorial mt-1 text-[40px] font-normal leading-none tabular-nums text-[#5c4033]">
                   {subscriptions.length}
                 </div>
               </div>
-              <div className="rounded-[24px] bg-[#faf6f1]/78 p-4">
-                <div className="text-[13px] text-[#5c4033]/62">高概率窗口</div>
+              <div className="paper-inset p-4">
+                <div className="text-[13px] text-[#7a6658]">高概率窗口</div>
                 <div className="font-editorial mt-1 text-[40px] font-normal leading-none tabular-nums text-[#5c4033]">
                   {highProbCount}
                 </div>
@@ -223,7 +233,7 @@ export function DashboardView() {
           </div>
 
           <div className="flex flex-wrap items-center gap-4">
-            <div className="flex items-center gap-1 rounded-full bg-[#e9e0d4] p-1">
+            <div className="flex items-center gap-1 rounded-full border border-[#e9e0d4] bg-[#ffffff] p-1">
               {(
                 [
                   { id: 'today', label: '今日' },
@@ -342,14 +352,19 @@ export function DashboardView() {
         )}
       </section>
 
-      {/* Footer note */}
-      <footer className="mt-24 flex flex-wrap items-center justify-between gap-3 border-t border-[#5c4033]/12 pt-6 text-[13px] text-[#5c4033]/60">
-        <span>
-          订阅数据保存于浏览器本地 LocalStorage，无需登录；右上角可随时导出 / 导入 JSON 备份。
-        </span>
-        <span>
-          气象：Open-Meteo (CC BY 4.0) · 地理编码：Open-Meteo &amp; OSM · 云图协同：Windy
-        </span>
+      {/* Footer note with official showcase tri-tone accent bar */}
+      <footer className="mt-24 border-t border-[#e9e0d4] pt-8">
+        <div className="mx-auto mb-6 flex justify-center">
+          <div className="tri-tone-rule" />
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 text-[13px] text-[#7a6658]">
+          <span>
+            订阅数据保存于浏览器本地 LocalStorage，无需登录；右上角可随时导出 / 导入 JSON 备份。
+          </span>
+          <span>
+            气象：Open-Meteo (CC BY 4.0) · 地理编码：Open-Meteo &amp; OSM · 云图协同：Windy
+          </span>
+        </div>
       </footer>
     </div>
   );
