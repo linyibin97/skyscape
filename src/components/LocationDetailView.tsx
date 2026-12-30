@@ -306,14 +306,6 @@ export function LocationDetailView() {
         )}
       </section>
 
-      {/* Data notes */}
-      {forecast && forecast.dataNotes.length > 0 && (
-        <div className="flex items-start gap-2 rounded-[20px] border border-[#d4a373]/30 bg-[#d4a373]/14 px-4 py-2.5 text-[12px] leading-[1.6] text-[#5c4033] sm:items-center sm:px-5 sm:text-[13px]">
-          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#8a6030] sm:mt-0" />
-          <span>{forecast.dataNotes.join(' · ')}</span>
-        </div>
-      )}
-
       {loading && !forecast ? (
         <div className="paper-card-steady flex h-64 flex-col items-center justify-center p-6">
           <Loader2 className="h-7 w-7 animate-spin text-[#8b9d77]" />
@@ -542,6 +534,14 @@ export function LocationDetailView() {
           <WindyPanel lat={lat} lon={lon} locationName={displayName} />
         </>
       ) : null}
+
+      {/* Model algorithm citations & data notes */}
+      {forecast && forecast.dataNotes.length > 0 && (
+        <footer className="flex items-start gap-2 rounded-[20px] border border-[#e9e0d4] bg-[#faf6f1] px-4 py-3 text-[12px] leading-[1.6] text-[#7a6658] sm:items-center sm:px-5 sm:text-[13px]">
+          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#8b9d77] sm:mt-0" />
+          <span>{forecast.dataNotes.join(' · ')}</span>
+        </footer>
+      )}
     </div>
   );
 }
