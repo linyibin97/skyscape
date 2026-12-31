@@ -31,6 +31,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { GitHubLink } from './GitHubLink';
 import { LandscapeMeter } from './LandscapeBadge';
 
 const LeafletMapClient = dynamic(() => import('./LeafletMapClient'), {
@@ -259,9 +260,9 @@ export function MapExplorer() {
   const selectedDay = forecast?.days[dayTab];
 
   return (
-    <div className="flex h-[calc(100vh-110px)] flex-col overflow-hidden md:h-[calc(100vh-77px)] md:flex-row">
+    <div className="flex flex-col md:h-[calc(100vh-77px)] md:flex-row md:overflow-hidden">
       {/* Left: Interactive Map */}
-      <div className="relative h-[50vh] min-h-[340px] flex-1 md:h-full">
+      <div className="relative h-[50vh] min-h-[340px] md:h-full md:flex-1">
         <LeafletMapClient
           center={mapCenter}
           zoom={mapZoom}
@@ -587,6 +588,9 @@ export function MapExplorer() {
             )}
           </div>
         )}
+        <footer className="mt-auto flex shrink-0 justify-center px-6 pb-6">
+          <GitHubLink />
+        </footer>
       </aside>
     </div>
   );

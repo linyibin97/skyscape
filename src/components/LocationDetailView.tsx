@@ -41,6 +41,7 @@ import {
   type SiteForecast,
 } from '@/lib/golden-mountain/catalog';
 import { ForecastCharts } from './ForecastCharts';
+import { GitHubLink } from './GitHubLink';
 import { LandscapeIcon, levelBadgeClass } from './LandscapeBadge';
 import { WindyPanel } from './WindyPanel';
 
@@ -682,13 +683,15 @@ function Detail({ site }: { site?: Site }) {
         </>
       ) : null}
 
-      {/* Model algorithm citations & data notes */}
-      {forecast && forecast.dataNotes.length > 0 && (
-        <footer className="flex items-start gap-2 rounded-[20px] border border-[#e9e0d4] bg-[#faf6f1] px-4 py-3 text-[12px] leading-[1.6] text-[#7a6658] sm:items-center sm:px-5 sm:text-[13px]">
-          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#8b9d77] sm:mt-0" />
-          <span>{forecast.dataNotes.join(' · ')}</span>
-        </footer>
-      )}
+      <footer className="flex flex-col items-center gap-5 lg:flex-row">
+        {forecast && forecast.dataNotes.length > 0 && (
+          <div className="flex items-start gap-2 rounded-[20px] border border-[#e9e0d4] bg-[#faf6f1] px-4 py-3 text-[12px] leading-[1.6] text-[#7a6658] sm:items-center sm:px-5 sm:text-[13px] lg:flex-1">
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#8b9d77] sm:mt-0" />
+            <span>{forecast.dataNotes.join(' · ')}</span>
+          </div>
+        )}
+        <GitHubLink />
+      </footer>
     </div>
   );
 }

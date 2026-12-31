@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { GitHubLink } from './GitHubLink';
 import { LandscapeIcon } from './LandscapeBadge';
 import { HorizonMode, LocationSummaryCard } from './LocationSummaryCard';
 
@@ -357,13 +358,12 @@ export function DashboardView() {
         <div className="mx-auto mb-6 flex justify-center">
           <div className="tri-tone-rule" />
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3 text-[13px] text-[#7a6658]">
-          <span>
-            订阅数据保存于浏览器本地 LocalStorage，无需登录；右上角可随时导出 / 导入 JSON 备份。
-          </span>
-          <span>
-            气象：Open-Meteo (CC BY 4.0) · 地理编码：Open-Meteo &amp; OSM · 云图协同：Windy
-          </span>
+        <div className="flex flex-col items-center justify-between gap-5 lg:flex-row">
+          <div className="space-y-2 text-[13px] leading-relaxed text-[#7a6658]">
+            <p>订阅保存在当前浏览器，无需登录。可在右上角导出或导入 JSON 备份。</p>
+            <p>气象：Open-Meteo (CC BY 4.0) · 地理编码：Open-Meteo &amp; OSM · 云图协同：Windy</p>
+          </div>
+          <GitHubLink />
         </div>
       </footer>
     </div>

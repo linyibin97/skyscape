@@ -25,6 +25,7 @@ import {
 } from '@/lib/golden-mountain/catalog';
 import { levelBadgeClass } from './LandscapeBadge';
 import { LANDSCAPE_META, scoreToLevel } from '@/lib/presets';
+import { GitHubLink } from './GitHubLink';
 
 function WindowRow({ s, now }: { s: Session; now: string }) {
   const Icon = s.phase === 'sunrise' ? Sunrise : Sunset;
@@ -240,7 +241,7 @@ export function GoldenBoardView() {
           </article>
         ))}
       </div>
-      <footer className="mt-8 border-t border-[#e9e0d4] pt-6 text-[13px] leading-relaxed text-[#7a6658]">
+      <footer className="mt-8 flex flex-wrap items-center justify-between gap-5 border-t border-[#e9e0d4] pt-6 text-[13px] leading-relaxed text-[#7a6658]">
         <p className="max-w-2xl">
           北京时间 · 高概率指参考概率 ≥ 65%。ECMWF ENS 与 GFS GEFS
           集合成员满足观赏条件的比例仅供参考，尚未经长期实拍校准。
@@ -248,6 +249,7 @@ export function GoldenBoardView() {
           <br />
           数据来自 Open-Meteo、Mapzen Terrain Tiles 和 © OpenStreetMap contributors。
         </p>
+        <GitHubLink />
       </footer>
     </div>
   );
