@@ -1,0 +1,34 @@
+[
+  {
+    "id": "meili", "name": "梅里雪山", "region": "云南 · 德钦", "peak": "卡瓦格博",
+    "lat": 28.43863, "lon": 98.68491, "elevation": 6740,
+    "sites": [
+      { "id": "meili-feilaisi", "name": "飞来寺", "lat": 28.44120, "lon": 98.87618, "elevation": 3433 },
+      { "id": "meili-wunongding", "name": "雾浓顶", "lat": 28.45011, "lon": 98.91100, "elevation": 3553 }
+    ]
+  },
+  {
+    "id": "yulong", "name": "玉龙雪山", "region": "云南 · 丽江", "peak": "扇子陡",
+    "lat": 27.09841, "lon": 100.17670, "elevation": 5590.2,
+    "sites": [
+      { "id": "yulong-ganhaizi", "name": "甘海子", "lat": 27.10132, "lon": 100.25712, "elevation": 3050 },
+      { "id": "yulong-heilongtan", "name": "黑龙潭", "lat": 26.88694, "lon": 100.23310, "elevation": 2413 }
+    ]
+  },
+  {
+    "id": "gongga", "name": "贡嘎雪山", "region": "四川 · 川西", "peak": "贡嘎主峰",
+    "lat": 29.59585, "lon": 101.87906, "elevation": 7508.9,
+    "sites": [
+      { "id": "gongga-niubeishan", "name": "牛背山", "lat": 29.77529, "lon": 102.37364, "elevation": 3666 },
+      { "id": "gongga-zimei", "name": "子梅垭口", "lat": 29.51789, "lon": 101.72109, "elevation": 4570 }
+    ]
+  },
+  {
+    "id": "namcha", "name": "南迦巴瓦峰", "region": "西藏 · 林芝", "peak": "南迦巴瓦",
+    "lat": 29.63915, "lon": 95.06521, "elevation": 7782,
+    "sites": [
+      { "id": "namcha-suosong", "name": "索松村", "lat": 29.57660, "lon": 94.89170, "elevation": 3137 },
+      { "id": "namcha-sejila", "name": "色季拉山口", "lat": 29.61060, "lon": 94.65190, "elevation": 4560 }
+    ]
+  }
+]

@@ -71,11 +71,12 @@ export default function LeafletMapClient({
 
     mapRef.current = map;
 
-    setTimeout(() => {
+    const resizeTimer = setTimeout(() => {
       map.invalidateSize();
     }, 120);
 
     return () => {
+      clearTimeout(resizeTimer);
       map.remove();
       mapRef.current = null;
       tileLayerRef.current = null;

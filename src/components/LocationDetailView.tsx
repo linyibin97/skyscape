@@ -8,11 +8,7 @@ import {
   formatCompassDirection,
   scoreToLevel,
 } from '@/lib/presets';
-import type {
-  LandscapeType,
-  LocationForecastResponse,
-  PredictionFactor,
-} from '@/types/weather';
+import type { LandscapeType, LocationForecastResponse, PredictionFactor } from '@/types/weather';
 import {
   AlertCircle,
   ArrowLeft,
@@ -23,16 +19,37 @@ import {
   Loader2,
   MapPin,
   Mountain,
+  MountainSnow,
   RefreshCw,
   Trash2,
   Wind,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { GoldenDetail, dayLabel } from './GoldenDetail';
+import { useGoldenForecast } from '@/hooks/useGoldenForecast';
+import {
+  bestSession,
+  boardUrl,
+  filters,
+  geometry,
+  mountainOf,
+  SITES,
+  siteUrl,
+  type Site,
+  type SiteForecast,
+} from '@/lib/golden-mountain/catalog';
 import { ForecastCharts } from './ForecastCharts';
 import { LandscapeIcon, levelBadgeClass } from './LandscapeBadge';
 import { WindyPanel } from './WindyPanel';
+
+function forecastTabClass(active: boolean) {
+  const colors = active
+    ? 'border-[#5c4033] bg-[#5c4033] text-[#faf6f1]'
+    : 'border-[#e9e0d4] bg-[#faf6f1] text-[#5c4033] hover:border-[#c4b5a5]';
+  return `organic-pill inline-flex cursor-pointer items-center justify-between gap-1.5 rounded-full border px-3.5 py-2 text-[13px] font-medium sm:justify-start sm:px-4 sm:text-[14px] ${colors}`;
+}
 
 function FactorStatusBadge({ status }: { status: PredictionFactor['status'] }) {
   if (status === 'good') {
@@ -46,75 +63,105 @@ function FactorStatusBadge({ status }: { status: PredictionFactor['status'] }) {
 
 export function LocationDetailView() {
   const sp = useSearchParams();
-  const { model, addSubscription, removeSubscription, findByCoord, updateSubscription } =
-    useSubscriptions();
+  const id = sp.get('site');
+  const site = SITES.find((s) => s.id === id);
+  if (id !== null && !site)
+    return (
+      <div className="p-12 text-center">
+        未收录该机位。
+        <Link className="underline" href="/?tab=golden-mountain">
+          返回日照金山
+        </Link>
+      </div>
+    );
+  return <Detail key={site?.id ?? sp.toString()} site={site} />;
+}
 
-  const lat = Number(sp.get('lat') ?? 30.1328);
-  const lon = Number(sp.get('lon') ?? 118.1695);
+function Detail({ site }: { site?: Site }) {
+  const sp = useSearchParams();
+  const f = filters(sp);
+  const mountain = site && mountainOf(site);
+  const [refresh, setRefresh] = useState(0);
+  const gold = useGoldenForecast<SiteForecast>(
+    site ? '/api/golden-mountain/' + site.id : null,
+    refresh,
+  );
+  const [date, setDate] = useState(sp.get('date') ?? '');
+  const [goldTab, setGoldTab] = useState(!!site);
+  const {
+    model: preferredModel,
+    addSubscription,
+    removeSubscription,
+    findByCoord,
+    updateSubscription,
+  } = useSubscriptions();
+
+  const model = site ? 'best_match' : preferredModel;
+  const lat = site?.lat ?? Number(sp.get('lat') ?? 30.1328);
+  const lon = site?.lon ?? Number(sp.get('lon') ?? 118.1695);
   const queryName = sp.get('name') ?? '';
   const queryElevRaw = sp.get('elevation');
   const queryElev =
-    queryElevRaw !== null && queryElevRaw !== '' && Number.isFinite(Number(queryElevRaw))
+    site?.elevation ??
+    (queryElevRaw !== null && queryElevRaw !== '' && Number.isFinite(Number(queryElevRaw))
       ? Math.round(Number(queryElevRaw))
-      : undefined;
+      : undefined);
 
-  const existingSub = findByCoord(lat, lon);
+  const existingSub = site ? undefined : findByCoord(lat, lon);
   const displayName =
-    existingSub?.name || queryName || `观景点 (${lat.toFixed(2)}°, ${lon.toFixed(2)}°)`;
+    (mountain && site ? mountain.name + ' · ' + site.name : existingSub?.name) ||
+    queryName ||
+    `观景点 (${lat.toFixed(2)}°, ${lon.toFixed(2)}°)`;
 
   const [elevInput, setElevInput] = useState(
     queryElev !== undefined
       ? String(queryElev)
       : existingSub?.customElevation !== undefined
         ? String(existingSub.customElevation)
-        : ''
+        : '',
   );
   const [appliedElev, setAppliedElev] = useState<number | undefined>(
-    queryElev ?? existingSub?.customElevation
+    queryElev ?? existingSub?.customElevation,
   );
 
   const [forecast, setForecast] = useState<LocationForecastResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [selectedDayIdx, setSelectedDayIdx] = useState(0);
+  const [response, setResponse] = useState<{ key: string; error?: string }>();
   const [activeLandscape, setActiveLandscape] = useState<LandscapeType>('sunrise');
-
-  const loadForecast = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const params = new URLSearchParams({
-        lat: lat.toFixed(4),
-        lon: lon.toFixed(4),
-        model,
-      });
-      if (appliedElev !== undefined && Number.isFinite(appliedElev)) {
-        params.set('elevation', String(Math.round(appliedElev)));
-      }
-      const res = await fetch(`/api/forecast?${params.toString()}`);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-      const typed = data as LocationForecastResponse;
-      setForecast(typed);
-
-      const d0 = typed.days[0];
-      if (d0) {
-        let best: LandscapeType = 'sunrise';
-        for (const t of LANDSCAPE_ORDER) {
-          if (d0.scores[t].probability > d0.scores[best].probability) best = t;
-        }
-        setActiveLandscape(best);
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '加载失败');
-    } finally {
-      setLoading(false);
-    }
-  }, [lat, lon, model, appliedElev]);
+  const params = new URLSearchParams({ lat: lat.toFixed(4), lon: lon.toFixed(4), model });
+  if (appliedElev !== undefined && Number.isFinite(appliedElev)) {
+    params.set('elevation', String(Math.round(appliedElev)));
+  }
+  const query = params.toString();
+  const key = query + '#' + refresh;
+  const loading = response?.key !== key;
+  const error = response?.key === key ? response.error : undefined;
 
   useEffect(() => {
-    loadForecast();
-  }, [loadForecast]);
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const res = await fetch('/api/forecast?' + query, { signal: controller.signal });
+        const data = await res.json();
+        if (controller.signal.aborted) return;
+        if (!res.ok) throw new Error(data.error || 'HTTP ' + res.status);
+        const typed = data as LocationForecastResponse;
+        setForecast(typed);
+        const d0 = typed.days[0];
+        if (d0) {
+          const best = LANDSCAPE_ORDER.reduce((winner, t) =>
+            d0.scores[t].probability > d0.scores[winner].probability ? t : winner,
+          );
+          setActiveLandscape(best);
+        }
+        setResponse({ key });
+      } catch (err) {
+        if (!controller.signal.aborted)
+          setResponse({ key, error: err instanceof Error ? err.message : '加载失败' });
+      }
+    }
+    load();
+    return () => controller.abort();
+  }, [query, key]);
 
   const handleApplyElev = () => {
     const trimmed = elevInput.trim();
@@ -145,7 +192,33 @@ export function LocationDetailView() {
     }
   };
 
+  const selectedDayIdx = Math.max(0, forecast?.days.findIndex((d) => d.date === date) ?? 0);
   const selectedDay = forecast?.days[selectedDayIdx];
+  const goldDay =
+    gold.data?.days.find((d) => d.date === (selectedDay?.date ?? date)) ??
+    (selectedDay ? undefined : gold.data?.days[0]);
+  const phaseParam = sp.get('phase');
+  const initialPhase =
+    phaseParam === 'sunrise' || phaseParam === 'sunset'
+      ? phaseParam
+      : goldDay
+        ? bestSession([goldDay.sunrise, goldDay.sunset])!.phase
+        : 'sunrise';
+  const goldPanel =
+    site && gold.data && goldDay ? (
+      <GoldenDetail
+        key={goldDay.date}
+        forecast={gold.data}
+        day={goldDay}
+        initialPhase={initialPhase}
+        onSelectDay={setDate}
+      />
+    ) : (
+      <div className="py-8 text-center text-sm">
+        {gold.error ||
+          (gold.data ? '该日期暂无资料，请刷新预报' : '正在计算峰顶受光时间与集合预报…')}
+      </div>
+    );
   const activeScore = selectedDay?.scores[activeLandscape];
   const activeMeta = LANDSCAPE_META[activeLandscape];
 
@@ -155,11 +228,11 @@ export function LocationDetailView() {
       <section className="paper-card-steady grid grid-cols-1 gap-6 p-5 sm:p-8 lg:grid-cols-12 lg:items-center lg:gap-8">
         <div className="min-w-0 lg:col-span-7">
           <Link
-            href="/"
+            href={site ? boardUrl(f) : '/'}
             className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#7a6658] transition-colors duration-300 hover:text-[#5c4033]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            <span>返回观测看板</span>
+            <span>{site ? '返回日照金山' : '返回观测看板'}</span>
           </Link>
 
           <div className="mt-3 flex flex-wrap items-center gap-2.5 sm:gap-3.5">
@@ -170,7 +243,11 @@ export function LocationDetailView() {
               <span className="blob-badge blob-sage tabular-nums">
                 <Mountain className="h-3.5 w-3.5" />
                 {forecast.location.elevationM}m
-                {forecast.location.isCustomElevation ? ' · 已校准' : ' · DEM'}
+                {site
+                  ? ' · 固定机位'
+                  : forecast.location.isCustomElevation
+                    ? ' · 已校准'
+                    : ' · DEM'}
               </span>
             )}
           </div>
@@ -188,30 +265,57 @@ export function LocationDetailView() {
             )}
           </div>
 
+          {site && mountain && (
+            <div className="mt-4 space-y-3 text-sm">
+              <p>
+                目标 · {mountain.peak} {mountain.elevation} m　
+                {formatCompassDirection(geometry(site).bearing)} {geometry(site).bearing}° ·{' '}
+                {geometry(site).distance} km
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {mountain.sites.map((other) => (
+                  <Link
+                    key={other.id}
+                    replace
+                    scroll={false}
+                    aria-current={other.id === site.id ? 'page' : undefined}
+                    href={siteUrl(other, f, selectedDay?.date ?? goldDay?.date ?? date)}
+                    className={forecastTabClass(other.id === site.id)}
+                  >
+                    {other.name}
+                  </Link>
+                ))}
+              </div>
+              <p className="text-xs text-[#7a6658]">金山采用集合预报 · 常规天气采用 Best Match</p>
+            </div>
+          )}
+
           {/* Action Toolbar — clean wrapping on narrow mobile */}
           <div className="mt-5 flex flex-wrap items-center gap-2 sm:gap-2.5">
-            <div className="rounded-input-compact flex items-center gap-1.5 py-1.5">
-              <span className="text-[12px] font-medium text-[#7a6658]">海拔</span>
-              <input
-                type="number"
-                value={elevInput}
-                onChange={(e) => setElevInput(e.target.value)}
-                placeholder={forecast ? String(forecast.location.demElevationM) : '自动'}
-                className="w-16 bg-transparent text-[13px] tabular-nums text-[#5c4033] outline-none sm:text-[14px]"
-              />
-              <span className="text-[11px] text-[#7a6658]">m</span>
-              <button
-                type="button"
-                onClick={handleApplyElev}
-                className="organic-pill cursor-pointer rounded-full bg-[#e9e0d4] px-2.5 py-0.5 text-[12px] font-medium text-[#5c4033] hover:bg-[#8b9d77]/28"
-              >
-                校准
-              </button>
-            </div>
+            {!site && (
+              <div className="rounded-input-compact flex items-center gap-1.5 py-1.5">
+                <span className="text-[12px] font-medium text-[#7a6658]">海拔</span>
+                <input
+                  type="number"
+                  value={elevInput}
+                  onChange={(e) => setElevInput(e.target.value)}
+                  placeholder={forecast ? String(forecast.location.demElevationM) : '自动'}
+                  className="w-16 bg-transparent text-[13px] tabular-nums text-[#5c4033] outline-none sm:text-[14px]"
+                />
+                <span className="text-[11px] text-[#7a6658]">m</span>
+                <button
+                  type="button"
+                  onClick={handleApplyElev}
+                  className="organic-pill cursor-pointer rounded-full bg-[#e9e0d4] px-2.5 py-0.5 text-[12px] font-medium text-[#5c4033] hover:bg-[#8b9d77]/28"
+                >
+                  校准
+                </button>
+              </div>
+            )}
 
             <button
               type="button"
-              onClick={loadForecast}
+              onClick={() => setRefresh((v) => v + 1)}
               disabled={loading}
               className="handmade-btn-secondary handmade-btn-sm"
             >
@@ -227,25 +331,27 @@ export function LocationDetailView() {
               <span>地图</span>
             </Link>
 
-            <button
-              type="button"
-              onClick={handleToggleSub}
-              className={
-                existingSub ? 'handmade-btn-clay handmade-btn-sm' : 'handmade-btn handmade-btn-sm'
-              }
-            >
-              {existingSub ? (
-                <>
-                  <Trash2 className="h-3.5 w-3.5" />
-                  <span>取消订阅</span>
-                </>
-              ) : (
-                <>
-                  <BookmarkPlus className="h-3.5 w-3.5" />
-                  <span>订阅地点</span>
-                </>
-              )}
-            </button>
+            {!site && (
+              <button
+                type="button"
+                onClick={handleToggleSub}
+                className={
+                  existingSub ? 'handmade-btn-clay handmade-btn-sm' : 'handmade-btn handmade-btn-sm'
+                }
+              >
+                {existingSub ? (
+                  <>
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>取消订阅</span>
+                  </>
+                ) : (
+                  <>
+                    <BookmarkPlus className="h-3.5 w-3.5" />
+                    <span>订阅地点</span>
+                  </>
+                )}
+              </button>
+            )}
           </div>
         </div>
 
@@ -298,14 +404,22 @@ export function LocationDetailView() {
                 {selectedDay.sunrise} / {selectedDay.sunset}
               </div>
               <div className="text-[12px] tabular-nums text-[#7a6658]">
-                {formatCompassDirection(selectedDay.sunriseAzimuthDeg)} {selectedDay.sunriseAzimuthDeg}° ·{' '}
-                {formatCompassDirection(selectedDay.sunsetAzimuthDeg)} {selectedDay.sunsetAzimuthDeg}°
+                {formatCompassDirection(selectedDay.sunriseAzimuthDeg)}{' '}
+                {selectedDay.sunriseAzimuthDeg}° ·{' '}
+                {formatCompassDirection(selectedDay.sunsetAzimuthDeg)}{' '}
+                {selectedDay.sunsetAzimuthDeg}°
               </div>
             </div>
           </div>
         )}
       </section>
 
+      {site && (!forecast || error) && (
+        <section className="paper-card-steady p-5">
+          <h2 className="text-2xl">日照金山 · {goldDay?.date}</h2>
+          {goldPanel}
+        </section>
+      )}
       {loading && !forecast ? (
         <div className="paper-card-steady flex h-64 flex-col items-center justify-center p-6">
           <Loader2 className="h-7 w-7 animate-spin text-[#8b9d77]" />
@@ -342,7 +456,7 @@ export function LocationDetailView() {
                   <button
                     key={day.date}
                     type="button"
-                    onClick={() => setSelectedDayIdx(idx)}
+                    onClick={() => setDate(day.date)}
                     className={`organic-pill min-w-[132px] shrink-0 snap-start cursor-pointer rounded-[24px] border p-3.5 text-left lg:min-w-0 ${
                       selected
                         ? 'border-[#5c4033] bg-[#5c4033] text-[#faf6f1]'
@@ -367,6 +481,16 @@ export function LocationDetailView() {
                       {day.date.slice(5)} · {describeWeatherCode(day.weatherCode)}
                     </div>
                     <div className="mt-2.5 space-y-1">
+                      {site && (
+                        <div className="flex items-center justify-between text-xs">
+                          <span className={selected ? 'text-[#faf6f1]/82' : 'text-[#7a6658]'}>
+                            金山
+                          </span>
+                          <span className="font-medium tabular-nums">
+                            {dayLabel(gold.data?.days.find((d) => d.date === day.date))}
+                          </span>
+                        </div>
+                      )}
                       {LANDSCAPE_ORDER.map((t) => {
                         const prob = day.scores[t].probability;
                         const m = LANDSCAPE_META[t];
@@ -402,20 +526,34 @@ export function LocationDetailView() {
           <section className="paper-card-steady p-4 sm:p-7">
             <div className="flex flex-col gap-3 border-b border-[#e9e0d4] pb-4 lg:flex-row lg:items-center lg:justify-between">
               <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+                {site && (
+                  <button
+                    type="button"
+                    aria-pressed={goldTab}
+                    onClick={() => setGoldTab(true)}
+                    className={`col-span-2 ${forecastTabClass(goldTab)}`}
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <MountainSnow className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                      日照金山
+                    </span>
+                    <span className="tabular-nums">{dayLabel(goldDay)}</span>
+                  </button>
+                )}
                 {LANDSCAPE_ORDER.map((type) => {
                   const meta = LANDSCAPE_META[type];
                   const s = selectedDay.scores[type];
-                  const isActive = type === activeLandscape;
+                  const isActive = !goldTab && type === activeLandscape;
                   return (
                     <button
                       key={type}
                       type="button"
-                      onClick={() => setActiveLandscape(type)}
-                      className={`organic-pill inline-flex cursor-pointer items-center justify-between gap-1.5 rounded-full border px-3.5 py-2 text-[13px] font-medium sm:justify-start sm:px-4 sm:text-[14px] ${
-                        isActive
-                          ? 'border-[#5c4033] bg-[#5c4033] text-[#faf6f1]'
-                          : 'border-[#e9e0d4] bg-[#faf6f1] text-[#5c4033] hover:border-[#c4b5a5]'
-                      }`}
+                      onClick={() => {
+                        setGoldTab(false);
+                        setActiveLandscape(type);
+                      }}
+                      aria-pressed={isActive}
+                      className={forecastTabClass(isActive)}
                     >
                       <span className="inline-flex items-center gap-1.5">
                         <LandscapeIcon type={type} className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
@@ -427,100 +565,109 @@ export function LocationDetailView() {
                 })}
               </div>
 
-              <span className="text-[12px] tabular-nums text-[#7a6658] sm:text-[13px]">
-                {selectedDay.date} · 窗口 {activeScore.bestWindow.start}–
-                {activeScore.bestWindow.end}（峰值 {activeScore.bestWindow.peakTime}）
-              </span>
+              {!goldTab && (
+                <span className="text-[12px] tabular-nums text-[#7a6658] sm:text-[13px]">
+                  {selectedDay.date} · 窗口 {activeScore.bestWindow.start}–
+                  {activeScore.bestWindow.end}（峰值 {activeScore.bestWindow.peakTime}）
+                </span>
+              )}
             </div>
 
-            <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
-              {/* Score Overview (5-col) */}
-              <div className="paper-inset flex flex-col justify-between p-5 lg:col-span-5">
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className={`font-editorial text-[17px] font-medium ${activeMeta.textClass}`}>
-                      {activeMeta.label} · {activeMeta.english}
-                    </span>
-                    <span className={`blob-badge ${levelBadgeClass(activeScore.probability)}`}>
-                      {scoreToLevel(activeScore.probability)}
-                    </span>
-                  </div>
-                  <div className="mt-3 flex items-baseline gap-1.5">
-                    <span className="font-editorial text-[48px] font-normal leading-none tabular-nums text-[#5c4033] sm:text-[56px]">
-                      {activeScore.probability}
-                    </span>
-                    <span className="text-[18px] text-[#7a6658]">%</span>
-                  </div>
-                  <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-[#e9e0d4]">
-                    <div
-                      className={`organic-bar h-full rounded-full bg-gradient-to-r ${activeMeta.barClass}`}
-                      style={{ width: `${Math.max(4, activeScore.probability)}%` }}
-                    />
-                  </div>
-                  <p className="mt-4 text-[14px] leading-[1.7] text-[#5c4033] sm:text-[15px]">
-                    {activeScore.summary}
-                  </p>
-                </div>
-
-                <div className="mt-5 space-y-2 border-t border-[#e9e0d4] pt-3.5 text-[12px] text-[#7a6658] sm:text-[13px]">
-                  {activeScore.azimuthDeg !== undefined && (
-                    <div className="flex items-start gap-1.5 text-[#5c4033]">
-                      <Compass className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#8b9d77]" />
-                      <span className="tabular-nums">
-                        太阳方位角 {activeScore.azimuthDeg}°（
-                        {formatCompassDirection(activeScore.azimuthDeg)}），采样前方 0–400km 8 点光路云量与 CAMS AOD
+            {goldTab ? (
+              goldPanel
+            ) : (
+              <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
+                {/* Score Overview (5-col) */}
+                <div className="paper-inset flex flex-col justify-between p-5 lg:col-span-5">
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`font-editorial text-[17px] font-medium ${activeMeta.textClass}`}
+                      >
+                        {activeMeta.label} · {activeMeta.english}
+                      </span>
+                      <span className={`blob-badge ${levelBadgeClass(activeScore.probability)}`}>
+                        {scoreToLevel(activeScore.probability)}
                       </span>
                     </div>
-                  )}
-                  <p>{activeMeta.description}</p>
-                </div>
-              </div>
+                    <div className="mt-3 flex items-baseline gap-1.5">
+                      <span className="font-editorial text-[48px] font-normal leading-none tabular-nums text-[#5c4033] sm:text-[56px]">
+                        {activeScore.probability}
+                      </span>
+                      <span className="text-[18px] text-[#7a6658]">%</span>
+                    </div>
+                    <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-[#e9e0d4]">
+                      <div
+                        className={`organic-bar h-full rounded-full bg-gradient-to-r ${activeMeta.barClass}`}
+                        style={{ width: `${Math.max(4, activeScore.probability)}%` }}
+                      />
+                    </div>
+                    <p className="mt-4 text-[14px] leading-[1.7] text-[#5c4033] sm:text-[15px]">
+                      {activeScore.summary}
+                    </p>
+                  </div>
 
-              {/* Factors Grid (7-col) */}
-              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:col-span-7">
-                {activeScore.factors.map((f) => {
-                  const pct = Math.round((f.score / Math.max(1, f.maxScore)) * 100);
-                  return (
-                    <div
-                      key={f.id}
-                      className="paper-inset flex flex-col justify-between p-4 sm:p-5"
-                    >
-                      <div>
-                        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                          <div className="flex min-w-0 items-center gap-1.5">
-                            <FactorStatusBadge status={f.status} />
-                            <span className="text-[14px] font-medium text-[#5c4033] break-keep">
-                              {f.label}
+                  <div className="mt-5 space-y-2 border-t border-[#e9e0d4] pt-3.5 text-[12px] text-[#7a6658] sm:text-[13px]">
+                    {activeScore.azimuthDeg !== undefined && (
+                      <div className="flex items-start gap-1.5 text-[#5c4033]">
+                        <Compass className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#8b9d77]" />
+                        <span className="tabular-nums">
+                          太阳方位角 {activeScore.azimuthDeg}°（
+                          {formatCompassDirection(activeScore.azimuthDeg)}），采样前方 0–400km 8
+                          点光路云量与 CAMS AOD
+                        </span>
+                      </div>
+                    )}
+                    <p>{activeMeta.description}</p>
+                  </div>
+                </div>
+
+                {/* Factors Grid (7-col) */}
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:col-span-7">
+                  {activeScore.factors.map((f) => {
+                    const pct = Math.round((f.score / Math.max(1, f.maxScore)) * 100);
+                    return (
+                      <div
+                        key={f.id}
+                        className="paper-inset flex flex-col justify-between p-4 sm:p-5"
+                      >
+                        <div>
+                          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              <FactorStatusBadge status={f.status} />
+                              <span className="text-[14px] font-medium text-[#5c4033] break-keep">
+                                {f.label}
+                              </span>
+                            </div>
+                            <span className="font-editorial shrink-0 text-[15px] font-medium tabular-nums text-[#5c4033]">
+                              {f.score}/{f.maxScore}
                             </span>
                           </div>
-                          <span className="font-editorial shrink-0 text-[15px] font-medium tabular-nums text-[#5c4033]">
-                            {f.score}/{f.maxScore}
-                          </span>
+                          <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-[#e9e0d4]">
+                            <div
+                              className={`organic-bar h-full rounded-full ${
+                                f.status === 'good'
+                                  ? 'bg-[#8b9d77]'
+                                  : f.status === 'warn'
+                                    ? 'bg-[#d4a373]'
+                                    : 'bg-[#b8846f]'
+                              }`}
+                              style={{ width: `${Math.max(4, pct)}%` }}
+                            />
+                          </div>
+                          <div className="mt-2.5 text-[13px] font-medium tabular-nums text-[#5c4033]">
+                            {f.valueText}
+                          </div>
                         </div>
-                        <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-[#e9e0d4]">
-                          <div
-                            className={`organic-bar h-full rounded-full ${
-                              f.status === 'good'
-                                ? 'bg-[#8b9d77]'
-                                : f.status === 'warn'
-                                  ? 'bg-[#d4a373]'
-                                  : 'bg-[#b8846f]'
-                            }`}
-                            style={{ width: `${Math.max(4, pct)}%` }}
-                          />
-                        </div>
-                        <div className="mt-2.5 text-[13px] font-medium tabular-nums text-[#5c4033]">
-                          {f.valueText}
-                        </div>
+                        <p className="mt-2 text-[12px] leading-[1.65] text-[#7a6658] sm:text-[13px]">
+                          {f.explanation}
+                        </p>
                       </div>
-                      <p className="mt-2 text-[12px] leading-[1.65] text-[#7a6658] sm:text-[13px]">
-                        {f.explanation}
-                      </p>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
-            </div>
+            )}
           </section>
 
           {/* Interactive Recharts (asymmetric 7:5 & 5:7 on desktop, stacked on mobile) */}

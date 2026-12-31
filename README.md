@@ -1,134 +1,54 @@
-# SkyScape
+# SkyScape 天景｜日照金山、朝霞、晚霞、云海与雾凇预报
 
-面向风光摄影与户外出行者的**自然景观气象预测 Web 应用**，基于 **Open-Meteo** 多模式气压层与太阳光路数据，实时预测指定地点的四大自然景观概率：
+**[在线体验](https://skyscape-yb.netlify.app/) · [地图选点](https://skyscape-yb.netlify.app/map) · [查看黄山光明顶预报](https://skyscape-yb.netlify.app/location?lat=30.1328&lon=118.1695&elevation=1860&name=%E9%BB%84%E5%B1%B1%E5%85%89%E6%98%8E%E9%A1%B6)** · [开发与部署](DEVELOPMENT.md)
 
-- **朝霞**（Sunrise Glow）
-- **晚霞**（Sunset Glow）
-- **云海**（Sea of Clouds）
-- **雾凇**（Rime Ice）
+SkyScape 是一款面向风光摄影和户外出行的景观天气预报工具。你可以比较多个观景点的天气条件，查看未来 **7 天**的景观评分、日出日落方位和最佳观测时段，决定去哪儿拍、哪天去、几点到。
 
-支持地图选点、观景台海拔校准、多地点订阅（纯浏览器本地存储，无需登录），并集成 **Windy** 云图内嵌预览与 Premium 会员深链。
+*SkyScape offers 7-day forecasts for landscape photography, covering golden light on mountain peaks, sunrise glow, sunset glow, sea of clouds and rime ice at your chosen viewpoint.*
 
----
+## 去哪里看日照金山？
 
-## 核心功能
+在顶部导航选择「日照金山」，无需订阅就能比较 **4 座雪山、8 个固定机位**。选「明日」或「未来 3 天峰值」，再按日出或日落筛选。点击机位，查看未来 7 天的峰顶首照、末照、建议到达时间和晨昏趋势。
 
-- **观测看板（`/`）**
-  - 一览所有已订阅地点的 4 类景观今日/明日最佳窗口与概率评分。
-  - 默认内置黄山光明顶、牛背山观景台、吉林雾凇岛、武功山金顶、大理洱海 5 个经典观景点，可自由增删。
-  - 支持多地点订阅 **JSON 导出 / 导入（合并备份）**，数据保存在浏览器 `localStorage`，零账号门槛。
-- **地图选点（`/map`）**
-  - 基于 Leaflet 的交互式地图选点与地名搜索/逆地理编码。
-  - 内置 4 套免 Key 底图：Esri 地形地貌、暗夜底图、卫星影像、OpenStreetMap 标准地图。
-  - 实时预览任意坐标的四大景观预测，并支持一键订阅或跳转详情。
-- **7 日景观详情页（`/location`）**
-  - 顶部整合地点信息、**观景台海拔手动校准**（修正 DEM 网格误差）与实时气象快照。
-  - 未来 7 日速览（桌面端 7 列网格，移动端横向吸附滑动）与 4 类景观因子拆解。
-  - 交互式 **Recharts** 图表：未来 72 小时云海/雾凇概率、三层云量分布、气温/露点与冰点线、925–500hPa 垂直大气剖面（对比观景台海拔）。
-  - **Windy 云图协同**：内嵌免费图层（云层 / 卫星 / 降水 / 温度 / 风场）快速核验，并提供 `lclouds`、`fog`、`ctops`、`clouds` 会员深链直达 Windy 官网复用你的 Premium 权限。
-  - 适配桌面与窄屏移动端（`375px`），采用自然有机风（Natural Organic）暖色调层级界面。
-- **多气象模式切换**
-  - 顶栏可随时切换 Open-Meteo `Best Match`（智能融合）、`ECMWF IFS 0.25°`（缺失字段自动物理推算）、`NOAA GFS`（气压层与能见度完整）。
-
----
-
-## 预测算法与数据来源
-
-所有预测逻辑均在 `src/lib/prediction/` 中实现，并通过 `Vitest` 单元测试覆盖：
-
-| 景观 | 模型 / 方法 | 关键气象因子 |
+| 雪山 | 固定机位 | 拍摄提示 |
 | --- | --- | --- |
-| **朝霞 / 晚霞** | 移植自 [kirklin/twilit](https://github.com/kirklin/twilit)（MIT） | 基于 `suncalc` 计算日出/日落方位角，沿太阳光路采样 **0–400 km 8 点**；综合中高云画布、本地厚低云遮顶惩罚、远端云墙遮挡、CAMS 气溶胶 AOD 与降水衰减，按峰值时刻（日出前 10 分钟 / 日落后 10 分钟）线性插值计算 |
-| **云海** | 移植自 [TIMtechnology/yunhai](https://github.com/TIMtechnology/yunhai)（MIT） | 925–850–700hPa 垂直场与逆温层、LCL 云底/云顶估算与观景台落差、贴地雾/饱和云形态剔除与限幅、近 48 小时累计降水等规则 |
-| **雾凇** | 本地物理规则模型（`rime.ts`） | 零下过冷温度窗、温露差与相对湿度饱和度（含干空气门控）、持续结凇时长、适宜微风附着条件 |
+| 梅里雪山 · 卡瓦格博 | 飞来寺、雾浓顶 | 峰顶可能先于当地日出受光，按首照时间提前到达。 |
+| 玉龙雪山 · 扇子陡 | 甘海子、黑龙潭 | 甘海子适合晨拍，黑龙潭远眺的受光方向随季节变化。 |
+| 贡嘎雪山 · 贡嘎主峰 | 牛背山、子梅垭口 | 站在山体两侧，分别关注牛背山的晨光和子梅垭口的夕照。 |
+| 南迦巴瓦峰 | 索松村、色季拉山口 | 两处都适合看夕照，出发前比较山前云雾和沿途透光条件。 |
 
-### 外部数据接口（均无需 API Key）
+**先看受光时间，再看天气。** 以梅里雪山飞来寺为例，峰顶可能在当地日出前就被照亮。若页面显示「背光」，说明从这个机位看到的山坡在该时段缺少直射光。若显示「数据不足」，仍可参考峰顶受光时间。
 
-- **Open-Meteo Forecast API**：地表气象、三层云量、气压层（925–500hPa）温湿云剖面
-- **Open-Meteo Air Quality (CAMS)**：气溶胶光学厚度（AOD）
-- **Open-Meteo Elevation API**：DEM 海拔与周边 8 km 地形落差采样
-- **Open-Meteo Geocoding API**：关键词地点搜索
-- **OpenStreetMap Nominatim**：点击地图坐标逆地理编码
+**百分比怎么读？** 系统检查峰顶有没有被云遮住、阳光能不能照到峰顶、从机位能不能看清山峰，以及两地降水是否足够少。先统计每个气象模型中同时满足四项条件的预报成员比例，再对可用模型等权平均。这个比例适合比较机位和时段，尚未经长期实拍校准。出发前请核实景区开放时间。
 
----
+## 如何在「观测看板」选择地点和拍摄时间？
 
-## 技术栈
+1. **比较观景点。** 打开观测看板，切换「今日」「明日」或「未来3天峰值」，按想拍的景观排序。首次访问可直接比较黄山光明顶、牛背山观景台、吉林雾凇岛、武功山金顶和大理洱海。
+2. **找到实际机位。** 在地图上搜索地名，或切换地形图、卫星影像后点选坐标。如果地图给出的海拔与山顶观景台有偏差，可以输入实际海拔重新计算云海预报。
+3. **确定到达时间。** 在地点详情页选一天，再点选朝霞、晚霞、云海或雾凇，查看观测窗口、峰值时间和影响评分的天气条件。
 
-- **框架**：Next.js `16.5`（App Router、Turbopack、`cacheComponents`、`partialPrefetching`）
-- **前端**：React `19`、TypeScript `5`、Tailwind CSS `v4`、`lucide-react`
-- **地图 / 可视化**：Leaflet、`recharts` `v3`
-- **天文 / 校验 / 测试**：`suncalc` `v2`、`zod` `v4`、`vitest` `v5`
-- **视觉风格**：参考 StyleKit「自然有机风」（Natural Organic），暖米画布 `#faf6f1`、纯白外卡 `#ffffff`、`#e9e0d4` 亚麻细框与不规则有机圆角。
+## 拍朝霞，应该几点到？
 
----
+先看当天的朝霞观测窗口。例如，假设黄山光明顶某天 **07:03** 日出，朝霞窗口为 **06:38–07:18**，预计峰值在 **06:53**。想拍完整个过程，可以在 06:38 前架好相机。
 
-## 目录结构
+## 如何判断云海、雾凇和火烧云的观赏条件？
 
-```text
-src/
-├── app/
-│   ├── api/
-│   │   ├── forecast/          # 单点预测与批量预测（batch）Route Handler
-│   │   └── geocode/           # 地点搜索（search）与逆地理编码（reverse）
-│   ├── location/              # 7 日景观详情页
-│   ├── map/                   # 地图选点页
-│   ├── apple-icon.tsx         # iOS 主屏幕图标（180×180 PNG）
-│   ├── icon.svg               # 站点矢量 Favicon（复用顶部 Logo 叶片图标）
-│   ├── globals.css            # 自然有机风设计变量与基础样式
-│   ├── layout.tsx             # 全局布局与字体（Fraunces / Inter）
-│   └── page.tsx               # 观测看板首页
-├── components/                # 看板、详情、地图、图表、Windy 面板、导航栏等
-├── hooks/
-│   └── useSubscriptions.tsx   # localStorage 订阅状态与 JSON 导入导出
-├── lib/
-│   ├── astronomy/             # 日出日落时间与方位角（suncalc）
-│   ├── open-meteo/            # Open-Meteo 并发采集、光路采样与超时降级
-│   ├── prediction/            # 朝晚霞 / 云海 / 雾凇预测引擎与单元测试
-│   └── presets.ts             # 默认地点、气象模式、底图与 Windy 深链配置
-└── types/                     # 共享 TypeScript 类型定义
-```
+| 想拍的景观 | 预报里值得看的信息 |
+| --- | --- |
+| 朝霞、晚霞（火烧云） | 看日出或日落方向有没有中高云反射阳光，再看沿途的厚云会不会挡住光线。 |
+| 云海 | 对比观景台海拔与预估云顶高度，再看山谷湿度和逆温层，判断机位更可能在云上还是云中。 |
+| 雾凇 | 查看未来 72 小时的气温、露点和雾凇评分。气温低于零度且接近露点时，留意这种条件能持续多久。 |
 
----
+出发前，可以切换 **Best Match、ECMWF IFS、NOAA GFS** 比较不同气象模型的预报，再用详情页的 **Windy 云图** 查看周边云层、降水和风场。
 
-## 本地开发
+> 朝霞、晚霞、云海和雾凇的百分比是根据气象条件计算的参考评分。山区天气变化快，出行前请同时查看当地气象预警和景区开放信息。
 
-环境要求：Node.js `20+`（推荐 `22`）、`pnpm` `10+`。
+## 如何保存常去的观景点？
 
-```bash
-# 安装依赖
-pnpm install
+在地图上点击「订阅此地点」，即可加入观测看板，无需注册。订阅保存在当前浏览器中。换设备或清理浏览器数据前，可从右上角导出 JSON 备份，再在新设备上导入合并。
 
-# 启动开发服务器（http://localhost:3000）
-pnpm dev
+## 数据来源与致谢
 
-# 运行单元测试
-pnpm test
-
-# 类型检查
-pnpm tsc --noEmit
-
-# 生产构建与启动
-pnpm build
-pnpm start
-```
-
----
-
-## 部署说明
-
-项目**无数据库、无登录、无必需环境变量**，可直接部署到 **Vercel** 或 **Netlify**：
-
-- **构建命令**：`pnpm build`（请使用默认 Next.js 服务端运行时，**不要**开启 `output: 'export'`，否则 `/api/*` 路由无法工作）。
-- **Netlify 注意事项**：
-  - 已原生通过 OpenNext 支持 Next.js 16（含 `cacheComponents` 与 `partialPrefetching`），请在控制台将 `NODE_VERSION` 设为 `22`（或 `20`）。
-  - 免费版 Serverless 函数默认超时约 `10s`，订阅地点较多且 Open-Meteo 较慢时，`/api/forecast/batch` 可能触发超时。
-  - Serverless 无常驻内存缓存，主要依赖 API 路由设置的 `Cache-Control: s-maxage=...` CDN 缓存（预测 `600s`、地理编码 `3600s`）；共享出口 IP 偶发 Open-Meteo 限流时会自动降级并在页面底部提示。
-
----
-
-## 致谢
-
-- 朝晚霞算法移植自 [kirklin/twilit](https://github.com/kirklin/twilit)（MIT License）
-- 云海算法移植自 [TIMtechnology/yunhai](https://github.com/TIMtechnology/yunhai)（MIT License）
-- 气象数据由 [Open-Meteo](https://open-meteo.com/) 提供
-- 界面风格参考 [StyleKit · 自然有机风](https://www.stylekit.top/styles/natural-organic/showcase)
+- 气象、空气质量、海拔和地名搜索数据来自 [Open-Meteo](https://open-meteo.com/)，坐标反查使用 [OpenStreetMap Nominatim](https://nominatim.openstreetmap.org/)，云图由 [Windy](https://www.windy.com/) 提供。
+- 朝晚霞与云海预测算法分别移植自 [kirklin/twilit](https://github.com/kirklin/twilit) 和 [TIMtechnology/yunhai](https://github.com/TIMtechnology/yunhai)，两者均采用 MIT 许可。界面设计参考 [StyleKit 自然有机风](https://www.stylekit.top/styles/natural-organic/showcase)。
+- 日照金山预报使用 [SunCalc](https://github.com/mourner/suncalc)、[Open-Meteo Ensemble](https://open-meteo.com/en/docs/ensemble-api)、[Mapzen 地形数据](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) 和 [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)。[开发指南](DEVELOPMENT.md#日照金山看板) 记录了算法参考、计算示例和局限。
